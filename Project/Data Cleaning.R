@@ -1,5 +1,6 @@
 library(mgcv)
-
+library(dplyr)
+library(tidyr)
 
 
 setwd("C:/Users/lenovo/OneDrive - University of Bristol/2026_2027/GAMs project/French-Electricity-Demand/Project")
