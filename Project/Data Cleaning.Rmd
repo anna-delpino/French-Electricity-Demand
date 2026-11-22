@@ -12,12 +12,15 @@ knitr::opts_chunk$set(echo = TRUE)
 ### Requirements
 ```{r}
 library(mgcv)
+library(dplyr)
+library(tidyr)
 ```
 
 ```{r}
-setwd("C:/Users/lenovo/OneDrive - University of Bristol/2026_2027/GAMs project/R files and data")
+setwd("C:/Users/lenovo/OneDrive - University of Bristol/2026_2027/GAMs project/French-Electricity-Demand/Project")
 load("France_cons_data 1.RData")
 ```
+
 
 ## EDA
 
@@ -46,30 +49,9 @@ full_dat$BridgeDay<-as.factor(full_dat$BridgeDay)
 We want to check if there are any `NA` in the dataset and treat them.
 
 ```{r}
-colSums(is.na(full_dat))
-```
-```{r}
 full_dat <- na.omit(full_dat)
 ```
-## Data splits
 
-```{r}
-pre_covid <- full_dat[
-  full_dat$Date < as.POSIXct("2020-03-17"),
-]
-
-hard_lockdown <- full_dat[
-  full_dat$Date >= as.POSIXct("2020-03-17") &
-  full_dat$Date < as.POSIXct("2020-05-12"),
-]
-
-post_covid <- full_dat[
-  full_dat$Date >= as.POSIXct("2020-05-12"),
-]
-
-```
-
-## EDA
 
 We want to explore how these variables relate to `Demand` so we plot some graphs. These graphs will give me some guidance on which smooth effects to use for each variable.
 
@@ -118,8 +100,38 @@ Which predictors will actually be known at the time you issue a forecast? That m
 
 
 
+## Feature Engineering
+
+Firstly we want to create new features that represent the lag demand. Notice that every row takes results of each hour of the day. We also fix the firt 24 hours to the actual value.
+
+```{r}
+#lag 24 hours
+full_dat$Demand_24  = coalesce(lag(full_dat$Demand,  n = 24), full_dat$Demand)
+full_dat$Price_24 = coalesce(lag(full_dat$Price, n = 24), full_dat$Price)
+#lag 169 hours - one week
+full_dat$Demand_336  = coalesce(lag(full_dat$Demand,  n = 169), full_dat$Demand)
+full_dat$Price_336 = coalesce(lag(full_dat$Price, n = 169), full_dat$Price)
+head(full_dat)
+```
 
 
+## Data splits
+
+```{r}
+pre_covid <- full_dat[
+  full_dat$Date < as.POSIXct("2020-03-17"),
+]
+
+hard_lockdown <- full_dat[
+  full_dat$Date >= as.POSIXct("2020-03-17") &
+  full_dat$Date < as.POSIXct("2020-05-12"),
+]
+
+post_covid <- full_dat[
+  full_dat$Date >= as.POSIXct("2020-05-12"),
+]
+
+```
 
 
 

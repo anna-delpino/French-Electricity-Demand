@@ -2,7 +2,7 @@ library(mgcv)
 
 
 
-setwd("C:/Users/lenovo/OneDrive - University of Bristol/2026_2027/GAMs project/R files and data")
+setwd("C:/Users/lenovo/OneDrive - University of Bristol/2026_2027/GAMs project/French-Electricity-Demand/Project")
 load("France_cons_data 1.RData")
 
 
