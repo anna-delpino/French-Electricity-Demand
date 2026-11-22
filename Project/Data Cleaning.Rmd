@@ -109,8 +109,8 @@ Firstly we want to create new features that represent the lag demand. Notice tha
 full_dat$Demand_24  = coalesce(lag(full_dat$Demand,  n = 24), full_dat$Demand)
 full_dat$Price_24 = coalesce(lag(full_dat$Price, n = 24), full_dat$Price)
 #lag 169 hours - one week
-full_dat$Demand_336  = coalesce(lag(full_dat$Demand,  n = 169), full_dat$Demand)
-full_dat$Price_336 = coalesce(lag(full_dat$Price, n = 169), full_dat$Price)
+full_dat$Demand_169  = coalesce(lag(full_dat$Demand,  n = 169), full_dat$Demand)
+full_dat$Price_169 = coalesce(lag(full_dat$Price, n = 169), full_dat$Price)
 head(full_dat)
 ```
 
