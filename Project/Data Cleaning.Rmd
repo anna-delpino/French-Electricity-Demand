@@ -1,0 +1,155 @@
+---
+title: "Data cleaning"
+author: "Anna Del Pino"
+date: "2026-11-07"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+### Requirements
+```{r}
+library(mgcv)
+```
+
+```{r}
+setwd("C:/Users/lenovo/OneDrive - University of Bristol/2026_2027/GAMs project/R files and data")
+load("France_cons_data 1.RData")
+```
+
+## EDA
+
+Firstly we explore the possible features that could be added to our model.
+```{r}
+colnames(full_dat)
+```
+Before plotting we want to check how R interprets these covariates.
+```{r}
+str(full_dat)
+```
+This is telling us:
+- The initial dataset has 61,368 observations and 10 variables.
+- `Date` is stored as `POSIXct`. This format stores each date and time a single value in units of seconds. This speeds up computation, processing and conversion to other formats.
+- `TimeOfYear` is stored as a numeric variable between [0,1] and resets at the start of every year.
+- `Holiday` and `Bridgeday` are stored as numeric variables although these can be treated as factors since they only take values {0} (not a holiday/ bridge day) or {1} (holiday/ bridge day). (WILL NEED TO CHANGE!!!!!!!!!!!!!!!)
+- `DayOfWeek` is stored as a factor. It has seven labels with `1` being Monday, `6` being Saturday and `0` being Sunday.
+- `Demand`, `Temperature`, `CloudCover`, `WindSpeed`, and `Price` are stored as numeric variables. These will show better pattens when looking at their plots as these could be considered for smooth effects.
+
+We quickly set `Holiday` and `Bridgeday` to be factors:
+```{r}
+full_dat$Holiday<-as.factor(full_dat$Holiday)
+full_dat$BridgeDay<-as.factor(full_dat$BridgeDay)
+```
+
+We want to check if there are any `NA` in the dataset and treat them.
+
+```{r}
+colSums(is.na(full_dat))
+```
+```{r}
+full_dat <- na.omit(full_dat)
+```
+## Data splits
+
+```{r}
+pre_covid <- full_dat[
+  full_dat$Date < as.POSIXct("2020-03-17"),
+]
+
+hard_lockdown <- full_dat[
+  full_dat$Date >= as.POSIXct("2020-03-17") &
+  full_dat$Date < as.POSIXct("2020-05-12"),
+]
+
+post_covid <- full_dat[
+  full_dat$Date >= as.POSIXct("2020-05-12"),
+]
+
+```
+
+## EDA
+
+We want to explore how these variables relate to `Demand` so we plot some graphs. These graphs will give me some guidance on which smooth effects to use for each variable.
+
+```{r}
+set.seed(1) 
+plot_dat <- full_dat[sample(nrow(full_dat), min(5000, nrow(full_dat))), ]
+
+# Numeric variables
+par(mfrow = c(2, 2))
+plot(plot_dat$Demand ~ plot_dat$Temperature, xlab = "Temperature", ylab = "Demand")
+plot(plot_dat$Demand ~ plot_dat$CloudCover,  xlab = "Cloud cover",  ylab = "Demand")
+plot(plot_dat$Demand ~ plot_dat$WindSpeed,   xlab = "Wind speed",   ylab = "Demand")
+plot(plot_dat$Demand ~ plot_dat$Price,       xlab = "Price",        ylab = "Demand")
+
+# Categorical variables
+par(mfrow = c(2, 2))
+boxplot(Demand ~ TimeOfYear, data = plot_dat)
+boxplot(Demand ~ Holiday,    data = plot_dat)
+boxplot(Demand ~ DayOfWeek,  data = plot_dat)
+boxplot(Demand ~ BridgeDay,  data = plot_dat)
+
+# Time plot
+plot_dat <- full_dat[is.finite(full_dat$Temperature) & is.finite(full_dat$Demand),]
+plot(plot_dat$Date, plot_dat$Demand, type = "l", xlab = "Date", ylab = "Demand")
+```
+- `Temperature` vs `Demand`: The colder (lower) the `Temperature` gets, the larger the `Demand` is. Then as `Temerature` increases, the `Demand` falls. However, after a certain boundary, as `Temperature` keeps on increasing, we can see that the `Demand` stats increasing too. This suggests that the relationship between `Temperature` and `Demand` is non linear so we will want to apply a smooth effect.
+- `CloudCover`: The points form a dense cloud with no obvious simple trend so a smooth may or may not help. After fitting the simple GAM with `s(CloudCover)` we can see that from `summary(fit)`, applying a smooth effect does matter (WILL NEED TO EXPLORE WHY!!!!)
+- `WindSpeed`: There may be a weak pattern, that as the wind speed increases, the demand decreases. But there aren't enough observaions of high `WindSpeed` so we don't want to assume this yet. After fitting the simple GAM with `s(WindSpeed)` we can see that from `summary(fit)`, applying a smooth effect does matter (WILL NEED TO EXPLORE WHY!!!!).
+- `Price`: Simirarly, we don't have as many observations for high values of `Price` but we can see that the highest `Demand` is concentrated around the lower tail of `Price`. That makes the plot hard to read.
+- `TimeOfYear`: `Demand` has a repeating seasonal pattern. A cyclic smooth may suit this variable as `TimeOfYear` runs from 0 to 1 and repeats annually.
+- `Holiday` and `BridgeDay`: The boxplots suggest lower `Demand` on days marked 1 (holiday/bridge day). These are represented as indicator or factor effects, not smooths.
+- `DayOfWeek`: The distributions differ across days. Model it as a factor, not as a smooth. Demand is lower on Sunday (`0`) and Saturday (`6`) than on most weekdays.
+- `Date`: The time plot shows repeating annual cycles across the years. Notice that during 2020 the `Demand` decresed throughout the colder months as due to Covid, schools, factories and other large infrastructures had to close.
+
+
+
+
+
+**Feature and model questions**
+
+Plots suggest temperature and annual seasonality may need smooth effects, while weekday, holiday, and bridge-day effects are naturally categorical or indicator effects. Since your data are hourly, check whether you can derive hour of day from Date; it may be important for demand. Consider interactions only after establishing a baseline—for example, whether the time-of-day pattern changes by season.
+
+
+Which predictors will actually be known at the time you issue a forecast? That matters particularly for weather and price. A COVID or restriction indicator could help explain the historical disruption, but only helps future forecasting if its value is known or can be specified for the forecast period.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,122 @@
+---
+title: "Aggregation of Models"
+author: "Anna Del Pino"
+date: "2026-11-21"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+source("Data Cleaning.R")
+```
+
+# Aggregation of Experts
+
+Chapter 6 of Statistical Learning Tools for Electricity Load Forecasting introduces the idea of Aggregation of models for electricity demand data. In this file we explore an application of this method using the Exponentially Weighted Algorithm to find the best weights to minimize the regret of a strategy $\mathbf{S}$ which is computed as $$R_T(\mathbf{S})=\hat L_T(S) - \min_{q \in \mathbb{P}} L_T(q). $$
+
+## Data
+
+First we load the data which has been processed in the `Data Cleaning.R` file.
+
+```{r}
+head(full_dat)
+```
+
+## Experts
+
+Now we want to start defining the first few experts. As in the book we will use:
+ - `persistence` as a naive expert which is the lag one week of the `Demand` (WHY ONE WEEK AND NOT ONE DAY?? OR SOMETHING ELSE)
+ - `rf` is a random forest expert
+ - `arima` is an ARIMA model where the model selection and fitting is done according to box-jenkins (CHECK WHAT THIS IS!!!)
+ - `gbm` Gradient boosting machine with CART as base learner
+ - `gam` a generalised additive model expert
+ - `mob` a tree based method as an expert
+
+We will try to predict the `hard_lockdown` period using `pre_covid` as our training set. 
+
+```{r}
+library(randomForest)
+library(forecast)
+library(gbm)
+library(mgcv)
+library(party)
+set.seed(123)
+
+full_dat <- na.omit(full_dat)
+# naive expert
+
+# random forest expert
+
+#expert_rf <- randomForest(Demand ~. , data = pre_covid)
+#expert_rf_forecast<- predict(expert_rf, newdata = hard_lockdown)
+library(ranger)
+
+system.time({
+
+  expert_rf <- ranger(
+    Demand ~ . - Date,
+    data = pre_covid,
+    num.trees = 500,
+    num.threads = 4
+  )
+
+  expert_rf_forecast <- predict(
+    expert_rf,
+    data = hard_lockdown
+  )$predictions
+
+})
+
+# arima expert
+ts <- ts(pre_covid$Demand, frequency = 7)
+arima_fit<- Arima(ts, order = c(5,0,2), seasonal = c(2,0,0), method = c("CSS"))
+ts_forecast<- ts(c(pre_covid$Demand, hard_lockdown$Demand), frequency = 7)
+refit<- Arima(ts_forecast, model = arima_fit)
+arima_forecast <- tail(refit$fitted, nrow(hard_lockdown))
+
+# gradient boosting expert
+
+formula_gbm <- Demand ~ TimeOfYear + Holiday + DayOfWeek + BridgeDay + Temperature + CloudCover + WindSpeed + Price
+expert_gbm <- gbm(formula_gbm, data=pre_covid, distribution = "gaussian", n.trees=100, n.minobsinnode = 5, shrinkage = 0.05, bag.fraction = 0.5, train.fraction = 0.9)
+best.iter=gbm.perf(expert_gbm, method="OOB", plot.it =F,oobag.curve =T)
+expert_gbm_forecast <-predict(expert_gbm, newdata=hard_lockdown, n.trees=best.iter)
+
+# gam expert
+formula_gam <-Demand ~ DayOfWeek + Holiday + BridgeDay + s(Temperature) + s(TimeOfYear) + s(CloudCover) + s(WindSpeed) +s(Price)
+expert_gam <-gam(formula_gam, data=pre_covid, family = gaussian, mdethod = "REML" )
+expert_gam_forecast <-predict(expert_gam, newdata=hard_lockdown)
+
+# tree method expert
+formula_mob <-Demand ~ Temperature + CloudCover + WindSpeed + Price | TimeOfYear + DayOfWeek + Holiday + BridgeDay + Temperature + CloudCover + WindSpeed + Price
+expert_mob <-mob(formula_mob, data = pre_covid, model = linearModel)
+expert_mob_forecast <-predict(expert_mob, newdata=post_covid)
+
+
+```
+
+MAKE A PLOT
+
+## Regret
+
+Now we look at finding the optimal baseline Regret and to calculate the optmal weights to minimise regret.
+
+```{r}
+library(opera)
+experts <-cbind(expert_persistence_forecast, expert_rf_forecast, arima_forecast, expert_gbm_forecast, expert_gam_forecast, expert_mob_forecast)
+colnames(experts)<-c("persistence", "rf", "arima", "gbm", "gam", "mob") 
+oracle(hard_lockdown$Demand, experts, model = "convex", loss.type = "square") 
+```
+
+```{r}
+rmse_exp <-apply(experts, 2, function(x){sqrt(mean((x-hard_lockdown$Demand)^2))}) 
+rmse_exp%>%round(, digits=0)%>%sort
+```
+
+## EWA
+
+Need to calculate lag of a few variables before applying this!!!
+
+
+
+
+

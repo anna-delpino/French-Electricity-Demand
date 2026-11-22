@@ -1,0 +1,102 @@
+---
+title: "GAM Fitting"
+author: "Anna Del Pino"
+date: "2026-11-09"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+source("Data Cleaning.R")
+```
+
+# Initial GAM fitting
+
+```{r}
+fit <- gam(Demand ~ s(Temperature) +s(TimeOfYear, bs = "cc") + s(CloudCover) + s(WindSpeed) + s(Price) + Holiday + BridgeDay + DayOfWeek, data = full_dat, method = "REML", knots = list(TimeOfYear = c(0, 1)))
+
+summary(fit)
+plot(fit, pages = 1, residuals = TRUE)
+gam.check(fit)
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# Initial idea code
+
+```{r}
+
+# Set these dates to match your data and research design
+covid_start <- as.POSIXct("2020-03-16", tz = "UTC")  
+adapt_end   <- as.POSIXct("2020-06-30", tz = "UTC")
+test_end    <- max(full_dat$Date, na.rm = TRUE)
+
+pre_covid <- subset(full_dat, Date < covid_start)
+adapt_dat <- subset(full_dat, Date >= covid_start & Date <= adapt_end)
+test_dat  <- subset(full_dat, Date > adapt_end & Date <= test_end)
+
+# Baseline GAM trained only on pre-COVID data
+base_gam <- gam(
+  Demand ~ s(Temperature) +
+    s(CloudCover) +
+    s(WindSpeed) +
+    s(Price) +
+    Holiday + BridgeDay + DayOfWeek,
+  data = pre_covid,
+  method = "REML"
+)
+
+# Fixed baseline predictions for the later periods
+test_dat$pred_fixed <- predict(base_gam, newdata = test_dat)
+
+# Freeze the pre-COVID GAM terms and create a model matrix for recalibration.
+# "terms" returns each fitted model term evaluated at the new observations.
+adapt_terms <- predict(base_gam, newdata = adapt_dat, type = "terms")
+test_terms  <- predict(base_gam, newdata = test_dat,  type = "terms")
+
+# Recalibrate an intercept and term weights using the adaptation period.
+# This is a first simple version; later compare with shrinkage or forgetting.
+adapt_frame <- as.data.frame(adapt_terms)
+adapt_frame$Demand <- adapt_dat$Demand
+
+correction_model <- lm(Demand ~ ., data = adapt_frame)
+
+# Predict on the held-out test period using the same frozen terms
+test_frame <- as.data.frame(test_terms)
+test_dat$pred_recalibrated <- predict(correction_model, newdata = test_frame)
+
+# Compare errors on the untouched test period
+mae <- function(actual, predicted) mean(abs(actual - predicted), na.rm = TRUE)
+rmse <- function(actual, predicted) sqrt(mean((actual - predicted)^2, na.rm = TRUE))
+
+data.frame(
+  model = c("Fixed pre-COVID GAM", "Recalibrated GAM terms"),
+  MAE = c(
+    mae(test_dat$Demand, test_dat$pred_fixed),
+    mae(test_dat$Demand, test_dat$pred_recalibrated)
+  ),
+  RMSE = c(
+    rmse(test_dat$Demand, test_dat$pred_fixed),
+    rmse(test_dat$Demand, test_dat$pred_recalibrated)
+  )
+)
+
+```
+
+
+
+

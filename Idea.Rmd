@@ -1,0 +1,122 @@
+---
+title: "Untitled"
+author: "Anna Del Pino"
+date: "2026-11-07"
+output: html_document
+editor_options: 
+  markdown: 
+    wrap: sentence
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## Idea
+
+To do before December exams:
+
+1.  Do some data explorations and add features which might be useful.
+
+2.  Fit a simple baseline GAM.
+
+3.  Reproduce the current correction.
+    (this is to start)
+
+4.  Compare a different error windows, exponential smoothing of errors, and GAM refitting.
+
+5.  Check performance around unusual periods (COVID) and in the days after them, where correction makes a big difference.
+
+After December exams:
+
+5.  Start by looking at adding an activator to the correction. ie. sometimes the simple gam creates a good enough estimation which might be better and less computationally expensive so for not unusual periods, we don't want to apply the correction.
+
+Notes: - How would we want the activator to activate?
+Might start with a simple indicator function that turns "ON" when Demand_24 [i] - Demand_24 [i+1] \> $\epsilon$.
+- How do we calculate this $\epsilon$?
+Need to consider the usual trends of electricity demand (ie. more during the winter - less during holidays).
+To do this we need to look at the historical trends of every day of the past years that we have information of.
+I'd propose to start looking at something like the change between Demand[i], Demand [i+365], Demand [i+2\*365], etc. ie.
+how the Demand of a specific day of the year changed wrt every other year.
+This might also help us figure our wheather the overall electricity demand has changed throughout the years.
+
+# Idea New
+
+Keep the pre-COVID GAM’s learned shapes, then test whether recalibrating those effects improves forecasts during an unusual period.
+The key is to evaluate it as a forecasting method on data the model did not use to adapt, and compare it with simpler alternatives.
+
+## Maths
+
+Suppose the pre-COVID GAM models `Demand`, $\mathbf{Y}$ using predictors $\mathbf{x}$.
+Its additive predictor is $$ g(\mathbb{E}[\mathbf{Y}\mid \mathbf{x}]) = \beta _0 + f_1(x_1) + f_2(x_2) + \cdots + f_p(x_p)$$, where $g$ is the link function.
+For a Gaussian GAM with an identity link, $g$ is the identity function so $g(\mathbb{E}[\mathbf{Y}\mid \mathbf{x}])$ is expected demand.
+
+The $f_j$'s are the smooth effects learned from pre-COVID data.
+For post-COVID observations, you can evaluate those same fitted effects at their observed predictor values.
+Let $z_j=f_j(x_j)$.
+Then try adjusting the original predictor: $$\eta_{\text{adapted}} = \eta_{\text{baseline}} + \alpha + \sum_{j=1}^{p}\delta_j z_j = \beta_0+\alpha+\sum_{j=1}^{p}(1+\delta_j)f_j(x_j).$$ Here, $\alpha$ adjusts the overall level, while each $\delta_j$ adjusts the contribution of one fitted smooth.
+Equivalently, $\beta_j=1+\delta_j$ is the weight on that effect.
+If every $\delta_j=0$, the original GAM is unchanged.
+
+In R, `predict(fit, newdata = ..., type = "terms")` evaluates the fitted smooth terms at new observations.
+It doesn’t refit the smooths or overfit by itself.
+The adjusting step can **overfit** if it estimates too many weights from too little data, or if it is evaluated on the same observations used to estimate them.
+
+Note: the adjustment should normally include an intercept or level adjustment and the regression target should match the original model’s scale.
+
+For a Gaussian identity-link model, that could be demand itself.
+For a model with a log link, the correction needs to be made on the linear predictor scale.
+Also, smooth terms can be correlated, making their individual weights unstable.
+Shrinking the $\delta_j$'s toward zero is one way to limit that instability.
+
+The weighted least-squares objective is:
+
+$$\hat{\boldsymbol{\theta}}_t = \arg\min_{\boldsymbol{\theta}} \sum_{s=1}^{t-1} e^{-\mu(t-s)} \left(y_s-\boldsymbol{\theta}^{\top}\mathbf{f}(x_s)\right)^2. $$
+
+**How to test whether it works**
+
+Steps:
+
+1.  Fit the initial GAM on pre-COVID data.
+2.  Choose an initial post-COVID period to estimate the correction weights. (DO WE WANT TO DO THIS NOW OR CAN WE LOOK AT PRE COVID DATA CLOSE TO COVID TOO)
+3.  Forecast a post-COVID period that was not used to estimate them.
+4.  Move the adaptation and forecast windows forward, repeating the process. That rolling evaluation tests whether the method can adapt as new data arrives.
+5.  Compare it with the baseline GAM and simpler corrections, such as changing only the overall level $\alpha$ or applying one common scale factor. Report forecast errors such as MAE and RMSE, and check prediction-interval coverage if the model produces intervals.
+6.  A more complex correction should earn its place by improving held-out forecasts.
+
+Next step is to read the article and book chapter alongside this plan, then check whether their correction parameters are estimated on the linear predictor scale, whether they are constrained or shrunk, and how they choose the update window.
+
+### Notes
+
+- What if I start with electricity denad and after I get that model fitted with th corrections and stuff. If I have time, I will want to make it so that I get to apply it into the price formula and see the correct price values
+
+### Questions for Matteo
+
+### What we did in the meeting today
+
+Today I told Matteo that I was set on doing the aggregation idea.
+
+I mentioned that I wanted to add an activator which activates the GAM correction after for example the residuals reach a certain threshold or indicator function.
+Could look further into this idea by looking at the for example `is.sunday` variables which contain 1 when it's sunday or 0 when it isn't.
+
+He suggested I read chapter 6 and 13 of his book which:
+
+- chapter 6 contains a description of EWA and this idea of aggregating different kinds of models to get a final one that combines the previous ones
+
+- chapter 13 contains my idea of aggregating a model.
+  It ends up explaining about the tuning parameter $\mu$ which tells us about our expanding error window.
+
+The idea of the expanding window being tuned by $\mu$ which is the tuning parameter found when finding the Least squares estimator of $\beta$ which is the aggregation vector of parameters.
+
+### Prep for monday meeting
+
+Ch 6.4 introduces EWA as expnential weights algorithm.
+This algorithm adds weights into the aggregated models depending on probabilities.
+
+Ch13 explains my idea
+
+data set up: divide the training set into pre-covid, hard lockdown, post-covid.
+
+
+
+
