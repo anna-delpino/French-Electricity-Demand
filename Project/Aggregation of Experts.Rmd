@@ -3,36 +3,17 @@ title: "Aggregation of Models"
 author: "Anna Del Pino"
 date: "2026-11-21"
 output: html_document
+editor_options: 
+  markdown: 
+    wrap: 72
 ---
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
-source("Data Cleaning.R")
+source("https://raw.githubusercontent.com/anna-delpino/French-Electricity-Demand/refs/heads/main/Project/Data%20Cleaning.R?token=GHSAT0AAAAAAEJ2H2YQTIQM4MRE3Q7IN2VM2YC2B6A")
 ```
 
-# Aggregation of Experts
-
-Chapter 6 of Statistical Learning Tools for Electricity Load Forecasting introduces the idea of Aggregation of models for electricity demand data. In this file we explore an application of this method using the Exponentially Weighted Algorithm to find the best weights to minimize the regret of a strategy $\mathbf{S}$ which is computed as $$R_T(\mathbf{S})=\hat L_T(S) - \min_{q \in \mathbb{P}} L_T(q). $$
-
-## Data
-
-First we load the data which has been processed in the `Data Cleaning.R` file.
-
-```{r}
-head(full_dat)
-```
-
-## Experts
-
-Now we want to start defining the first few experts. As in the book we will use:
- - `persistence` as a naive expert which is the lag one week of the `Demand` (WHY ONE WEEK AND NOT ONE DAY?? OR SOMETHING ELSE)
- - `rf` is a random forest expert
- - `arima` is an ARIMA model where the model selection and fitting is done according to box-jenkins (CHECK WHAT THIS IS!!!)
- - `gbm` Gradient boosting machine with CART as base learner
- - `gam` a generalised additive model expert
- - `mob` a tree based method as an expert
-
-We will try to predict the `hard_lockdown` period using `pre_covid` as our training set. 
+## Prerequisites
 
 ```{r}
 library(randomForest)
@@ -40,18 +21,59 @@ library(forecast)
 library(gbm)
 library(mgcv)
 library(party)
+library(opera)
+library(ranger)
+library(partykit)
+```
+
+# Aggregation of Experts
+
+Chapter 6 of Statistical Learning Tools for Electricity Load Forecasting
+introduces the idea of Aggregation of models for electricity demand
+data. In this file we explore an application of this method using the
+Exponentially Weighted Algorithm to find the best weights to minimize
+the regret of a strategy $\mathbf{S}$ which is computed as
+$$R_T(\mathbf{S})=\hat L_T(S) - \min_{q \in \mathbb{P}} L_T(q). $$
+
+## Data
+
+First we load the data which has been processed in the `Data Cleaning.R`
+file.
+
+```{r}
+head(full_dat)
+```
+
+## Experts
+
+Now we want to start defining the first few experts. As in the book we
+will use:
+
+- `persistence` as a naive expert which is the lag one week of the
+  `Demand` (WHY ONE WEEK AND NOT ONE DAY?? OR SOMETHING ELSE)
+
+- `rf` is a random forest expert
+
+- `arima` is an ARIMA model where the model selection and fitting is
+  done according to box-jenkins (CHECK WHAT THIS IS!!!)
+
+- `gbm` Gradient boosting machine with CART as base learner
+
+- `gam` a generalised additive model expert
+
+We will try to predict the `hard_lockdown` period using `pre_covid` as
+our training set.
+
+```{r}
 set.seed(123)
 
-full_dat <- na.omit(full_dat)
 # naive expert
+
+expert_persistence_forecast <- hard_lockdown$Demand_169
 
 # random forest expert
 
-#expert_rf <- randomForest(Demand ~. , data = pre_covid)
-#expert_rf_forecast<- predict(expert_rf, newdata = hard_lockdown)
-library(ranger)
-
-system.time({
+system.time({  # we use this instead of RandomForest() since the runtime is too long
 
   expert_rf <- ranger(
     Demand ~ . - Date,
@@ -68,6 +90,7 @@ system.time({
 })
 
 # arima expert
+
 ts <- ts(pre_covid$Demand, frequency = 7)
 arima_fit<- Arima(ts, order = c(5,0,2), seasonal = c(2,0,0), method = c("CSS"))
 ts_forecast<- ts(c(pre_covid$Demand, hard_lockdown$Demand), frequency = 7)
@@ -82,41 +105,106 @@ best.iter=gbm.perf(expert_gbm, method="OOB", plot.it =F,oobag.curve =T)
 expert_gbm_forecast <-predict(expert_gbm, newdata=hard_lockdown, n.trees=best.iter)
 
 # gam expert
+
 formula_gam <-Demand ~ DayOfWeek + Holiday + BridgeDay + s(Temperature) + s(TimeOfYear) + s(CloudCover) + s(WindSpeed) +s(Price)
 expert_gam <-gam(formula_gam, data=pre_covid, family = gaussian, mdethod = "REML" )
 expert_gam_forecast <-predict(expert_gam, newdata=hard_lockdown)
 
-# tree method expert
-formula_mob <-Demand ~ Temperature + CloudCover + WindSpeed + Price | TimeOfYear + DayOfWeek + Holiday + BridgeDay + Temperature + CloudCover + WindSpeed + Price
-expert_mob <-mob(formula_mob, data = pre_covid, model = linearModel)
-expert_mob_forecast <-predict(expert_mob, newdata=post_covid)
-
 
 ```
 
-MAKE A PLOT
+Now that we have all of the experts we want to see how to aggregate
+these. As in the book we have that a prediction at time t, $\hat y_t$,
+is such that:$$\hat y_t = \sum_{j=1}^N p_{j,t}f_{j,t}(\mathbf{x}).$$
+Next we will look at the notion of regret; this will help us find the
+best possible strategy for our prediction.
 
 ## Regret
 
-Now we look at finding the optimal baseline Regret and to calculate the optmal weights to minimise regret.
+Now we look at finding the optimal baseline Regret and to calculate the
+optmal weights to minimise regret.
 
 ```{r}
-library(opera)
-experts <-cbind(expert_persistence_forecast, expert_rf_forecast, arima_forecast, expert_gbm_forecast, expert_gam_forecast, expert_mob_forecast)
-colnames(experts)<-c("persistence", "rf", "arima", "gbm", "gam", "mob") 
+experts <-cbind(expert_persistence_forecast, expert_rf_forecast, arima_forecast, expert_gbm_forecast, expert_gam_forecast)
+colnames(experts)<-c("persistence", "rf", "arima", "gbm", "gam") 
 oracle(hard_lockdown$Demand, experts, model = "convex", loss.type = "square") 
+
+rmse_exp <-apply(experts, 2, function(x){sqrt(mean((x-hard_lockdown$Demand)^2))}) 
+sort(round(rmse_exp, digits = 0))
+
+summary(hard_lockdown$Demand)
+rmse_exp / mean(hard_lockdown$Demand, na.rm = TRUE) * 100
+
 ```
 
-```{r}
-rmse_exp <-apply(experts, 2, function(x){sqrt(mean((x-hard_lockdown$Demand)^2))}) 
-rmse_exp%>%round(, digits=0)%>%sort
-```
+`experts` represents the matrix of all of the predictions coming from
+the different models ie
+`experts`=$\mathbb{X} = (f_{t,j}(\mathbf{x}_j))_{(t=1,...,T)(j=1,...,5)}$.
+`oracle()` compares our forecasts from each expert with the best
+possible convex combintation ie.
+$R_T^{\text{conv}}(\mathbf{S})= \hat L_T(\mathbf{S}) - \min_{q \in \mathbb{P}}L_T(\mathbf{q}).$
+
+- The first console show the RMSE values for each expert, so lower is
+  better. ARIMA is the best one. The RMSE's are with respect to the mean
+  Demand of the `hard_lockdown` period which is why we look at the
+  `summary()` of Demand. The last row shows the RMSE of each expert as a
+  percentage of the mean demand.Here we can see that the values aren't
+  as extravagant as we first saw.
+
+- From the second console, the results represent the weights chosen for
+  the convex combination of experts. Here we can see that the `arima`
+  expert is given the biggest weight and `persistence` and `gbm` are
+  given the lowest. This shows that `persistence` and `gbm` might not be
+  necessary to be added to our aggregation.
+
+- The third console, the results compare the performance by using the
+  three different benchmarks for regret. Lower values mean smaller
+  forecast errors. The `best convex combination` performs best, slightly
+  ahead of the `best individual expert` and the equal weight combination
+  performs worst.
 
 ## EWA
 
-Need to calculate lag of a few variables before applying this!!!
+Theorem.
 
+Suppose that the loss function
+$L : \mathbb{X}\text{x}\mathbb{Y} \to [0, M]$ is bounded and L is convex
+in its first argument (ie.$x \to L(x,y)$ is convex). Then $\forall \eta$
+we have
+$$\sup\hat L_T(\mathbf{E}_{\eta})-\min_jL_t(\delta_j) \leq \frac{\ln(N)}{\eta}+\frac{\eta M ^2}{8}T,$$
+where the supremum is taken over all possible trajectories of $y$ and
+$f_j$.
 
+Minimizing the upper bound gives the optimal
+$$\eta^*=\frac{1}{M}\sqrt{\frac{8\ln(N)}{T}}$$ and the following upper
+bound on the regret
+$$\sup\hat L_T(\mathbf{E}_{\eta})-\min_j L_T(\delta_j) \leq M\sqrt{\frac{T}{2\ln(N)}}.$$
 
+The following algorithm achieves this optimal result:
 
+```{r}
+#initializing EWA
+M <-(pre_covid$Demand-pre_covid$Demand_169)^2%>%mean #bound of the loss function
+learning.rate <-(1/M)*sqrt(8*log(ncol(experts)))/nrow(hard_lockdown) #optimal eta from thm.
 
+agg.online_theoric<-mixture(Y = hard_lockdown$Demand , experts = experts, model = 'EWA', loss.type = "square", loss.gradient =F, parameter=list(eta=learning.rate))
+
+summary(agg.online_theoric)
+```
+
+```{r}
+agg.online<-mixture(Y = hard_lockdown$Demand , experts = experts, model = 'EWA', loss.type = "square", loss.gradient =F, parameters=list(grid.eta = seq(learning.rate/100, 10*learning.rate, length=10)))
+summary(agg.online)
+```
+
+The two cells run and EWA algorithm but they both choose different
+learning rates $\eta$. The first cell uses the optimal $\eta^*$ and
+treats this learning rate as fixed. The second cell tries different
+values of $\eta$ in `grid.eta`.
+
+The outputs form the second consoles show the weights assigned to the
+experts depending on the strategy. The sum of these weights should add
+up to 1. `agg.online` ends up with weight = 1 for ARIMA while
+`agg.online_theoric` has non zero weights for multiple models. This
+comes from the choice of learning rate $\eta$; the larger the learning
+rate the more weight is given to experts with lower training loss.
