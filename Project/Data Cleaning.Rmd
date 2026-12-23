@@ -17,7 +17,7 @@ library(tidyr)
 ```
 
 ```{r}
-setwd("C:/Users/lenovo/OneDrive - University of Bristol/2026_2027/GAMs project/French-Electricity-Demand/Project")
+#setwd("C:/Users/lenovo/OneDrive - University of Bristol/2026_2027/GAMs project/French-Electricity-Demand/Project")
 load("France_cons_data 1.RData")
 ```
 
@@ -114,7 +114,13 @@ full_dat$Price_169 = coalesce(lag(full_dat$Price, n = 169), full_dat$Price)
 head(full_dat)
 ```
 
+Add following features:
 
+* Identity of weekend days
+* Identity of national holiday
+* 
+
+Forecasting in time series: extrapolation techniques!!
 ## Data splits
 
 ```{r}

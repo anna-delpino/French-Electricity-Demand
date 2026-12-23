@@ -10,7 +10,7 @@ editor_options:
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
-source("https://raw.githubusercontent.com/anna-delpino/French-Electricity-Demand/refs/heads/main/Project/Data%20Cleaning.R?token=GHSAT0AAAAAAEJ2H2YQTIQM4MRE3Q7IN2VM2YC2B6A")
+#source("https://raw.githubusercontent.com/anna-delpino/French-Electricity-Demand/refs/heads/main/Project/Data%20Cleaning.R?token=GHSAT0AAAAAAEJ2H2YQTIQM4MRE3Q7IN2VM2YC2B6A")
 ```
 
 ## Prerequisites
@@ -190,11 +190,12 @@ learning.rate <-(1/M)*sqrt(8*log(ncol(experts)))/nrow(hard_lockdown) #optimal et
 agg.online_theoric<-mixture(Y = hard_lockdown$Demand , experts = experts, model = 'EWA', loss.type = "square", loss.gradient =F, parameter=list(eta=learning.rate))
 
 summary(agg.online_theoric)
+plot(agg.online_theoric)
 ```
 
 ```{r}
 agg.online<-mixture(Y = hard_lockdown$Demand , experts = experts, model = 'EWA', loss.type = "square", loss.gradient =F, parameters=list(grid.eta = seq(learning.rate/100, 10*learning.rate, length=10)))
-summary(agg.online)
+plot(agg.online)
 ```
 
 The two cells run and EWA algorithm but they both choose different
