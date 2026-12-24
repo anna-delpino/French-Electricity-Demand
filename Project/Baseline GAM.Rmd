@@ -98,7 +98,7 @@ summary(gam_12)
 plot(gam_12, pages = 1, shade = TRUE)
 ```
 
-A Gaussian family is appropriate for modelling the electricity demand since the response variable is continuous and we can produce a residual analysis (a Q-Q plot) to check that the normality fits the errors.The error of this model, $\epsilon_t$, follows a Gaussian distribution with mean zero. Using an identity link function tells us that $\mu = \beta X$ so the expectation of the response variable is modelled directly as a predictor like in a linear model.
+A Gaussian family is appropriate for modelling the electricity demand since the response variable is continuous and we can produce a residual analysis (a Q-Q plot) to check that the normality fits the errors.The error of this model, $\epsilon_t$, is assumed to follow a Gaussian distribution with mean zero. Using an identity link function tells us that $\mu = \beta X$ so the expectation of the response variable is modelled directly as a predictor like in a linear model.
 
 We check if it is the case that a GAM is appropriate to model this response variable.
 
@@ -106,9 +106,9 @@ We check if it is the case that a GAM is appropriate to model this response vari
 gam.check(gam_12)
 acf(residuals(gam_12))
 ```
-From the Q-Q plot we can see that majorily of the residuals fit the straight line showing hat the errors of theis model follow a normal distribuitoon with mean zero. Hence a GAM is appropriate to estimate the electricity demand.
+From the Q-Q plot we can see that majorily of the residuals fit the straight line showing hat the errors of theis model follow a normal distribuitoon with mean zero which shows that the initial assumtion holds.
 
-Furthermore, the ACF plot showsthat the observations have correlation up to about lag 9. Meaning that observations are correlated together up to the following ninth observation which in our case would the ninth day.
+Furthermore, the ACF plot shows that the residuals have correlation up to about lag 9. Meaning that observations are correlated together up to the following ninth observation which in our case would the ninth day.
 
 
 ### Parametric coefficients results
