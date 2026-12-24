@@ -76,7 +76,7 @@ t <- ymd_hms(full_dat$Date, tz = "UTC", truncated = 3)
 sum(is.na(t))
 
 # ordered data
-is.unsorted(t, na.rm = TRUE)
+is.unsorted(t, na.rm = TRUE) # Returns TRUE if not ordered
 
 # duplicated timestamps
 sum(duplicated(t, incomparables = NA))

@@ -1,0 +1,56 @@
+---
+title: "Baseline GAM"
+author: "Anna Del Pino"
+date: "2026-12-24"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## Approach from book
+
+In [CITE MATTEO'S BOOK SS. 13.3.1] the authors explore an initial model which fits GAMs to every half our of a day. They use half hours because they use data which records information every half hour. I will replicate the fitting of GAMs but for every hour since I have observations for every hour.
+
+As mentioned before, we consider one model for each instant of day ($y_t$ should be written $y_t^h$ : the demand of day $t$ for the hour $h$ where $h$ = 0, 1, . . ., 25, but we drop the $h$ to simplify the notations). ***[CHANGE FORMULA WHEN I DECIDE WHAT VARIABLES TO ADD FOR MY MODEL]*** $$
+\begin{aligned}
+y_t={}&\beta_0
++f_1(\mathrm{Temperature}_t)\\
+&+f_2(\mathrm{TimeOfYear}_t)\\
+&+f_3(\mathrm{TimeOfDay}_t)\\
+&+\mathrm{DayOfWeek}_t\\
+&+\mathrm{Holiday}_t\\
+&+\mathrm{BridgeDay}_t\\
+&+\beta_1\mathrm{Demand24}_t\\
+&+\beta_2\mathrm{Demand168}_t
++\varepsilon_t.
+\end{aligned}
+$$
+
+As previously mentioned, the Demand has a non linear effect with the temperature meaning that we need to detred this variable for the time sries to work. This is why the GAM is applying a smooth effect to this variable. 
+
+Similarly, we apply a smooth effect to the variable `TimeOf Year` 
+
+Further on we will explore the type of smooth that it's applied to these variables.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
