@@ -7,13 +7,28 @@ output: html_document
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
+source("https://raw.githubusercontent.com/anna-delpino/French-Electricity-Demand/refs/heads/main/Project/Data%20Cleaning.R")
+```
+
+## Requirements
+
+```{r}
+library(mgcv)
+library(dplyr)
+library(lubridate)
 ```
 
 ## Approach from book
 
-In [CITE MATTEO'S BOOK SS. 13.3.1] the authors explore an initial model which fits GAMs to every half our of a day. They use half hours because they use data which records information every half hour. I will replicate the fitting of GAMs but for every hour since I have observations for every hour.
+In [CITE MATTEO'S BOOK, SECTION 13.3.1], the authors explore an initial model which fits GAMs to each half hour of the day. I will replicate the fitting of GAMs for every hour, since I have hourly observations.
 
-As mentioned before, we consider one model for each instant of day ($y_t$ should be written $y_t^h$ : the demand of day $t$ for the hour $h$ where $h$ = 0, 1, . . ., 25, but we drop the $h$ to simplify the notations). ***[CHANGE FORMULA WHEN I DECIDE WHAT VARIABLES TO ADD FOR MY MODEL]*** $$
+By fitting 24 different GAMs, each GAM makes a forecast for its specific hour of the day. We do this rather than fitting one GAM which would predict every hour of every day because electricity demand behaves differently depending on the time of day. For example, as we have mentioned before, temperature affects demand differently at midday than during the night. Another example is that the difference between weekends and weekdays is greater during working hours.
+
+Hence, fitting 24 different GAMs lets us apply different coefficients and smooth effects to each hour of the day. This gives us more flexibility.
+
+As mentioned before, we consider one model for each hour of the day ($y_t$ should be written $y_t^h$: the demand on day $t$ at hour $h$, where $h=0,1,\ldots,23$, but we drop the $h$ to simplify the notation).
+
+$$
 \begin{aligned}
 y_t={}&\beta_0
 +f_1(\mathrm{Temperature}_t)\\
@@ -28,29 +43,170 @@ y_t={}&\beta_0
 \end{aligned}
 $$
 
-As previously mentioned, the Demand has a non linear effect with the temperature meaning that we need to detred this variable for the time sries to work. This is why the GAM is applying a smooth effect to this variable. 
+As previously mentioned, demand has a nonlinear relationship with temperature. This is why the GAM applies a smooth effect to this variable. s(Temperature) uses a thin plate regression spline by default in mgcv. Further on, we will explore the type of smooth that is applied to this variable.
 
-Similarly, we apply a smooth effect to the variable `TimeOf Year` 
+Similarly, we apply a smooth effect to the variable `TimeOfYear`. This is because this variable goes from 0 to 1, resetting each year. Hence we apply a cyclic smooth effect.
 
-Further on we will explore the type of smooth that it's applied to these variables.
+On the other hand, the factors `DayOfWeek`, `Holiday` and `BridgeDay` do not require a smooth as these are categorical covariates.
+
+***Finally, we also don't apply smooth effects to the lag of 24 and 168 of Demand since these variables [I DON'T KNOWWWW NEED TO PROBBLY RESEARCH SOME GAM THEORY].REVIEW: The lags of 24 and 168 hours are not included yet. When you add them, you could start with linear effects for simplicity, rather than assuming a smooth is unnecessary. Check the relationship and forecast performance. Also decide when the lagged observations are available at the time of forecasting.***
+
+### Limitations
+
+- Fitting 24 different GAMs for each hour reduces the amount of data available to each GAM to estimate its smooths and coefficients. This might introduce a greater error than if we were to fit one GAM for all hours.
+
+- Makes it harder to capture similarities between hours. ***This can be fixed by aggregating the models!!!!!!!!!!***
+
+- Can be computationally more expensive ***- I COULD CHECK THIS DIFFERENCE BY FITTING THE TWO MODELS AND USING system.time()***
+
+## 24 GAMs models
+
+Before we fit our model, we want to check that we have observations for every hour.
+
+```{r}
+train_dat <- pre_covid %>%
+  mutate(
+    Hour = hour(with_tz(Date, tzone = "Europe/Paris")),
+    DayOfWeek = as.factor(DayOfWeek),
+    Holiday = as.factor(Holiday),
+    BridgeDay = as.factor(BridgeDay)
+  )
+
+table(train_dat$Hour) 
+```
+
+Every hour contains the same number of observations. Now we start by fitting one GAM for midday.
+
+```{r}
+train_12 <- train_dat %>% 
+  filter(Hour == 12)
+
+gam_12 <- gam(
+  Demand ~
+    s(Temperature) +  
+    s(TimeOfYear, bs = "cc") +  # cyclic smooth 
+    DayOfWeek +
+    Holiday +
+    BridgeDay,
+  data = train_12,
+  method = "REML",
+  knots = list(TimeOfYear = c(0, 1))
+)
+ 
+summary(gam_12)
+
+plot(gam_12, pages = 1, shade = TRUE)
+```
+
+A Gaussian family is appropriate for modelling the electricity demand since the response variable is continuous and we can produce a residual analysis (a Q-Q plot) to check that the normality fits the errors.The error of this model, $\epsilon_t$, follows a Gaussian distribution with mean zero. Using an identity link function tells us that $\mu = \beta X$ so the expectation of the response variable is modelled directly as a predictor like in a linear model.
+
+We check if it is the case that a GAM is appropriate to model this response variable.
+
+```{r}
+gam.check(gam_12)
+acf(residuals(gam_12))
+```
+From the Q-Q plot we can see that majorily of the residuals fit the straight line showing hat the errors of theis model follow a normal distribuitoon with mean zero. Hence a GAM is appropriate to estimate the electricity demand.
+
+Furthermore, the ACF plot showsthat the observations have correlation up to about lag 9. Meaning that observations are correlated together up to the following ninth observation which in our case would the ninth day.
 
 
+### Parametric coefficients results
 
+The **intercept** assumes that it is not a holiday or a bridge day, that it's a Sunday and it corresponds to the smooths' centred at zero contributions.
 
+All of the `DayOfWeek` coefficients have a positive **sign**. This shows that, holding the other variables fixed, the estimated average demand is higher compared to Sunday. However, the signs of Holiday1 and BridgeDay1 are negative, meaning that on average there is greater estimated electricity demand on days that are not holidays or bridge days, holding the other variables fixed.
 
+The **magnitude** of the coefficients show the estimated differences in average demand, holding the other variables fixed: \* a Sunday and the respective day of the week \* a holiday and a non-holiday \* a bridge day and not a bridge day
 
+These results show that Sunday has the lowest estimated average electricity demand, as the coefficients for the rest of the days have positive signs. Furthermore, the difference between Sunday and Saturday is not as large.
 
+This also shows that non-holidays have higher expected electricity demand than holidays, which we saw in the previous data exploration graphs. This is similar for bridge days.
 
+It is interesting to note that the change in predicted demand on a bridge day is less than if it was a public holiday. This means that the expected demand is higher on bridge days than in holidays so less people take time off on bridge days compared to the holidays.
 
+Overall, the p-values of all of the coefficients are less than $\alpha=0.05$. This means that we reject the null hypothesis which sets the coefficient as zero. Hence every variable has an effect on the prediction.
 
+### Approximate significance of smooth terms:
 
+- `edf`: Effective degrees of freedom give an indication of the complexity of the estimated smooth effects. A larger EDF generally indicates a more flexible fitted curve.
+- `F` and `p-value`: show us whether there is evidence that the smooth effect (a curve) contributes to the model.
 
+`TimeOfYear` has the greater EDF, showing that it has a more complex fitted smooth effect.
 
+The estimated smooth for `TimeOfYear` is more complex than that for temperature. This can also be seen from the previous data exploration analysis, when we look at the curves between time of year and demand, and temperature and demand, where the latter has a less complex curve.
 
+It is beneficial to use a GAM rather than a linear regression because a GAM fits nonlinear patterns and is able to make predictions based on these.
 
+### Overall model performance
 
+We can see that the adjusted R-squared is quite large (0.96), showing that the model explains the variation in the training data well after adjusting for model complexity.
 
+***TO CHECK IF THE MODEL WILL FIT UNSEEN DATA WELL I NEED TO CALCULATE MAE AND RMSE***
 
+### Smooth effect plots
 
+Firstly, note that the plots show each estimated smooth effect against its covariate. The line shows the estimated smooth and the shaded area shows the uncertainty band.
 
+We can see that the `TimeOfYear` plot shows a more complex curve than the temperature plot, which agrees with the `EDF` values found in the summary table.
 
+The uncertainty band shows an approximate pointwise 95% confidence interval for the estimated smooth. Furthermore, the small marks at the bottom show the locations of the training observations.
+
+**Temperature smooth:**
+
+The `Temperature` smooth has a nonlinear U shaped curve, with a minimum point at about 15°C. The smooth decreases up until 15°C and then increases at a lower rate. This looks similar to the temperature versus demand curve from the data exploration.
+
+Similarly to when I analysed the temperature versus demand curve, demand increases as temperatures become colder as people use heating. When temperatures become warmer beyond a certain point, people may start using air conditioning more, increasing demand.
+
+Uncertainty is greatest towards the higher temperatures, which makes sense since there are fewer observations at higher temperatures.
+
+**Time of year smooth:**
+
+Towards the warmer months, the smooth contribution to electricity demand drops, while it is highest towards the colder months, showing a seasonal effect.
+
+The smooth's contribution is highest towards the beginning of the year, i.e. January/February, and lowest around May to September.
+
+Seeing that this smooth has an effect on the response might make us wonder why might there still be a seasonal effect after accounting for temperature? Temperature is already in your model. However there are other things that change throughout the year at the same `Temperature` such as daylight, school holidays, seasonal activities, etc. ***Also consider overlap between seasonal and temperature effects (concurvity)!!!!!!!!!!!!!***
+
+It is important to note that the two endpoints match and have less uncertainty. This makes sense since a cyclic spline join the two endpoints which is what we need as `TimeOfYear` goes from 0 to 1 resetting each year.
+
+Now we extend this to all the 24 hours using a `for` loop. ***(NOTE THIS MAKES IT COMPUTATIONALLY MORE EXPENSIVE!! COULD TRY VECTORIZATION MYSELF LAPPLY() DOES THIS)***
+
+```{r}
+# Create a list to store the 24 GAMs
+gam_models <- vector("list", 24)
+
+names(gam_models) <- sprintf("%02d", 0:23)
+
+for (h in 0:23) {
+
+  hourly_data <- train_dat %>%
+    filter(Hour == h)
+
+  gam_models[[sprintf("%02d", h)]] <- gam(
+    Demand ~
+      s(Temperature) +
+      s(TimeOfYear, bs = "cc") +
+      DayOfWeek +
+      Holiday +
+      BridgeDay,
+    data = hourly_data,
+    method = "REML",
+    knots = list(TimeOfYear = c(0, 1))
+  )
+}
+```
+
+Now we can look at some of the outputs:
+
+```{r}
+# summary of output
+summary(gam_models[["03"]])
+summary(gam_models[["12"]])
+summary(gam_models[["19"]])
+
+# plots of smooth effects
+plot(gam_models[["03"]], pages = 1)
+plot(gam_models[["12"]], pages = 1)
+plot(gam_models[["19"]], pages = 1)
+```
