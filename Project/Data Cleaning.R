@@ -157,6 +157,8 @@ full_dat %>%
 #' Since we already have `TimeOfYear`, I will use that variable rather than create another one.
 #' 
 ## ---------------------------------------------------------------------------
+calendar_tz <- "Europe/Paris"
+
 data <- full_dat %>%
   mutate(
     # Preserve the source timestamps and derive local calendar features.
@@ -536,16 +538,19 @@ ggplot(data, aes(x = Demand, y = Price)) +
 #' 
 ## ---------------------------------------------------------------------------
 time_seconds <- as.numeric(data$Date)
+
 lag_hours <- function(x, hours) {
   x[match(time_seconds - hours * 3600, time_seconds)]
 }
 
 data$Demand_1   <- lag_hours(data$Demand, 1)
-full_dat$Demand_24  <- lag(full_dat$Demand, n = 24)
-full_dat$Price_24   <- lag(full_dat$Price,  n = 24)
-full_dat$Demand_168 <- lag(full_dat$Demand, n = 168)
-full_dat$Price_168  <- lag(full_dat$Price,  n = 168)
-head(full_dat)
+data$Demand_24  <- lag_hours(data$Demand, 24)
+data$Demand_168 <- lag_hours(data$Demand, 168)
+
+data$Price_24   <- lag_hours(data$Price, 24)
+data$Price_168  <- lag_hours(data$Price, 168)
+
+head(data)
 
 #' 
 #' In this case I match each observation with one from the relevant number of hours earlier.
@@ -605,18 +610,17 @@ data$Regime <- case_when(
 #' I will use an additional variable to identify the energy-crisis period so that I can analyse the model's performance during this period separately.
 #' 
 ## ---------------------------------------------------------------------------
-pre_covid <- full_dat[
-  full_dat$Date < as.POSIXct("2020-03-17"),
-]
+pre_covid <- data %>%
+  filter(DateLocal < as.POSIXct("2020-03-17", tz = calendar_tz))
 
-hard_lockdown <- full_dat[
-  full_dat$Date >= as.POSIXct("2020-03-17") &
-  full_dat$Date < as.POSIXct("2020-05-12"),
-]
+hard_lockdown <- data %>%
+  filter(
+    DateLocal >= as.POSIXct("2020-03-17", tz = calendar_tz),
+    DateLocal < as.POSIXct("2020-05-12", tz = calendar_tz)
+  )
 
-post_covid <- full_dat[
-  full_dat$Date >= as.POSIXct("2020-05-12"),
-]
+post_covid <- data %>%
+  filter(DateLocal >= as.POSIXct("2020-05-12", tz = calendar_tz))
 
 nrow(pre_covid)
 nrow(hard_lockdown)
