@@ -25,11 +25,9 @@ library(tidyverse)
 library(lubridate)
 library(patchwork)
 library(hexbin)
-
 #' 
 ## ---------------------------------------------------------------------------
-setwd("C:/Users/lenovo/OneDrive - University of Bristol/Desktop/French-Electricity-Demand/Project")
-load("France_cons_data 1.RData")
+load(url("https://github.com/anna-delpino/French-Electricity-Demand/blob/main/Project/France_cons_data%201.RData?raw=true"))
 
 #' 
 #' ## EDA
