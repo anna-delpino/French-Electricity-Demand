@@ -28,7 +28,7 @@ library(hexbin)
 
 #' 
 ## ---------------------------------------------------------------------------
-setwd("C:/Users/lenovo/OneDrive - University of Bristol/2026_2027/GAMs project/French-Electricity-Demand/Project")
+setwd("C:/Users/lenovo/OneDrive - University of Bristol/Desktop/French-Electricity-Demand/Project")
 load("France_cons_data 1.RData")
 
 #' 
