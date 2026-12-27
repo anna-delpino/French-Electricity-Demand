@@ -3,6 +3,9 @@ title: "Baseline GAM"
 author: "Anna Del Pino"
 date: "2026-12-24"
 output: html_document
+editor_options: 
+  markdown: 
+    wrap: 72
 ---
 
 ```{r setup, include=FALSE}
@@ -20,48 +23,69 @@ library(lubridate)
 
 ## Approach from book
 
-In [CITE MATTEO'S BOOK, SECTION 13.3.1], the authors explore an initial model which fits GAMs to each half hour of the day. I will replicate the fitting of GAMs for every hour, since I have hourly observations.
+In [CITE MATTEO'S BOOK, SECTION 13.3.1], the authors explore an initial
+model which fits GAMs to each half hour of the day. I will replicate the
+fitting of GAMs for every hour, since I have hourly observations.
 
-By fitting 24 different GAMs, each GAM makes a forecast for its specific hour of the day. We do this rather than fitting one GAM which would predict every hour of every day because electricity demand behaves differently depending on the time of day. For example, as we have mentioned before, temperature affects demand differently at midday than during the night. Another example is that the difference between weekends and weekdays is greater during working hours.
+By fitting 24 different GAMs, each GAM makes a forecast for its specific
+hour of the day. We do this rather than fitting one GAM which would
+predict every hour of every day because electricity demand behaves
+differently depending on the time of day. For example, as we have
+mentioned before, temperature affects demand differently at midday than
+during the night. Another example is that the difference between
+weekends and weekdays is greater during working hours.
 
-Hence, fitting 24 different GAMs lets us apply different coefficients and smooth effects to each hour of the day. This gives us more flexibility.
+Hence, fitting 24 different GAMs lets us apply different coefficients
+and smooth effects to each hour of the day. This gives us more
+flexibility.
 
-As mentioned before, we consider one model for each hour of the day ($y_t$ should be written $y_t^h$: the demand on day $t$ at hour $h$, where $h=0,1,\ldots,23$, but we drop the $h$ to simplify the notation).
+As mentioned before, we consider one model for each hour of the day
+($y_t$ should be written $y_t^h$: the demand on day $t$ at hour $h$,
+where $h=0,1,\ldots,23$, but we drop the $h$ to simplify the notation).
 
 $$
-\begin{aligned}
-y_t={}&\beta_0
-+f_1(\mathrm{Temperature}_t)\\
-&+f_2(\mathrm{TimeOfYear}_t)\\
-&+f_3(\mathrm{TimeOfDay}_t)\\
-&+\mathrm{DayOfWeek}_t\\
-&+\mathrm{Holiday}_t\\
-&+\mathrm{BridgeDay}_t\\
-&+\beta_1\mathrm{Demand24}_t\\
-&+\beta_2\mathrm{Demand168}_t
-+\varepsilon_t.
-\end{aligned}
+y_t=\beta_0 +f_1(\mathrm{Temperature}_t) +f_2(\mathrm{TimeOfYear}_t) \\
++\alpha \mathrm{DayOfWeek}_t+\beta_1 \mathrm{Holiday}_t+\beta_2 \mathrm{BridgeDay}_t+\varepsilon_t.
 $$
 
-As previously mentioned, demand has a nonlinear relationship with temperature. This is why the GAM applies a smooth effect to this variable. s(Temperature) uses a thin plate regression spline by default in mgcv. Further on, we will explore the type of smooth that is applied to this variable.
+As previously mentioned, demand has a nonlinear relationship with
+temperature. This is why the GAM applies a smooth effect to this
+variable. s(Temperature) uses a thin plate regression spline by default
+in mgcv. Further on, we will explore the type of smooth that is applied
+to this variable.
 
-Similarly, we apply a smooth effect to the variable `TimeOfYear`. This is because this variable goes from 0 to 1, resetting each year. Hence we apply a cyclic smooth effect.
+Similarly, we apply a smooth effect to the variable `TimeOfYear`. This
+is because this variable goes from 0 to 1, resetting each year. Hence we
+apply a cyclic smooth effect.
 
-On the other hand, the factors `DayOfWeek`, `Holiday` and `BridgeDay` do not require a smooth as these are categorical covariates.
+On the other hand, the factors `DayOfWeek`, `Holiday` and `BridgeDay` do
+not require a smooth as these are categorical covariates.
 
-***Finally, we also don't apply smooth effects to the lag of 24 and 168 of Demand since these variables [I DON'T KNOWWWW NEED TO PROBBLY RESEARCH SOME GAM THEORY].REVIEW: The lags of 24 and 168 hours are not included yet. When you add them, you could start with linear effects for simplicity, rather than assuming a smooth is unnecessary. Check the relationship and forecast performance. Also decide when the lagged observations are available at the time of forecasting.***
+***Finally, we also don't apply smooth effects to the lag of 24 and 168
+of Demand since these variables [I DON'T KNOWWWW NEED TO PROBBLY
+RESEARCH SOME GAM THEORY].REVIEW: The lags of 24 and 168 hours are not
+included yet. When you add them, you could start with linear effects for
+simplicity, rather than assuming a smooth is unnecessary. Check the
+relationship and forecast performance. Also decide when the lagged
+observations are available at the time of forecasting.***
 
 ### Limitations
 
-- Fitting 24 different GAMs for each hour reduces the amount of data available to each GAM to estimate its smooths and coefficients. This might introduce a greater error than if we were to fit one GAM for all hours.
+- Fitting 24 different GAMs for each hour reduces the amount of data
+  available to each GAM to estimate its smooths and coefficients. This
+  might introduce a greater error than if we were to fit one GAM for all
+  hours.
 
-- Makes it harder to capture similarities between hours. ***This can be fixed by aggregating the models!!!!!!!!!!***
+- Makes it harder to capture similarities between hours. ***This can be
+  fixed by aggregating the models!!!!!!!!!!***
 
-- Can be computationally more expensive ***- I COULD CHECK THIS DIFFERENCE BY FITTING THE TWO MODELS AND USING system.time()***
+- Can be computationally more expensive ***- I COULD CHECK THIS
+  DIFFERENCE BY FITTING THE TWO MODELS AND USING system.time()***
 
-## 24 GAMs models
+## Fitting a GAM for midday
 
-Before we fit our model, we want to check that we have observations for every hour.
+Before we fit our model, we want to check that we have observations for
+every hour.
 
 ```{r}
 train_dat <- pre_covid %>%
@@ -75,7 +99,8 @@ train_dat <- pre_covid %>%
 table(train_dat$Hour) 
 ```
 
-Every hour contains the same number of observations. Now we start by fitting one GAM for midday.
+Every hour contains the same number of observations. Now we start by
+fitting one GAM for midday.
 
 ```{r}
 train_12 <- train_dat %>% 
@@ -98,79 +123,328 @@ summary(gam_12)
 plot(gam_12, pages = 1, shade = TRUE)
 ```
 
-A Gaussian family is appropriate for modelling the electricity demand since the response variable is continuous and we can produce a residual analysis (a Q-Q plot) to check that the normality fits the errors.The error of this model, $\epsilon_t$, is assumed to follow a Gaussian distribution with mean zero. Using an identity link function tells us that $\mu = \beta X$ so the expectation of the response variable is modelled directly as a predictor like in a linear model.
+A Gaussian family is appropriate for modelling the electricity demand
+since the response variable is continuous and we can produce a residual
+analysis (a Q-Q plot) to check that the normality fits the errors.The
+error of this model, $\epsilon_t$, is assumed to follow a Gaussian
+distribution with mean zero. Using an identity link function tells us
+that $\mu = \beta X$ so the expectation of the response variable is
+modelled directly as a predictor like in a linear model.
 
-We check if it is the case that a GAM is appropriate to model this response variable.
+We check if it is the case that a GAM is appropriate to model this
+response variable.
 
 ```{r}
-gam.check(gam_12)
-acf(residuals(gam_12))
+gam.check(gam_12) #residual plots
+acf(residuals(gam_12)) #acf plot
 ```
-From the Q-Q plot we can see that majorily of the residuals fit the straight line showing hat the errors of theis model follow a normal distribuitoon with mean zero which shows that the initial assumtion holds.
 
-Furthermore, the ACF plot shows that the residuals have correlation up to about lag 9. Meaning that observations are correlated together up to the following ninth observation which in our case would the ninth day.
+From the Q-Q plot we can see that majorily of the residuals fit the
+straight line showing hat the errors of theis model follow a normal
+distribuitoon with mean zero which shows that the initial assumtion
+holds.
 
+Furthermore, the ACF plot shows that the residuals have correlation up
+to about lag 9. Meaning that observations are correlated together up to
+the following ninth observation which in our case would the ninth day.
 
-### Parametric coefficients results
+### REML
 
-The **intercept** assumes that it is not a holiday or a bridge day, that it's a Sunday and it corresponds to the smooths' centred at zero contributions.
+[CITE S WOOD BOOK FOR THE CONNECTION WITH LINEAR MIXED MODELS] 
+#### Method
 
-All of the `DayOfWeek` coefficients have a positive **sign**. This shows that, holding the other variables fixed, the estimated average demand is higher compared to Sunday. However, the signs of Holiday1 and BridgeDay1 are negative, meaning that on average there is greater estimated electricity demand on days that are not holidays or bridge days, holding the other variables fixed.
+Notice that when fitting our GAM we're applying `method = REML`. REML
+(restricted maximun likelihood) is a method that is used to estimate the
+variance. It works as an alternative to the MLE (maximum likelihood
+estimator) which makes it useful when estimating parameters for complex
+models.
 
-The **magnitude** of the coefficients show the estimated differences in average demand, holding the other variables fixed: \* a Sunday and the respective day of the week \* a holiday and a non-holiday \* a bridge day and not a bridge day
+The maximum likelihood sometimes might underestimate the variance of a
+model. For example, assume that we have a linear model with
+$\mathbf{\epsilon} \sim \text{N}(0, \sigma^2)$, $\mathbf{X}$ has full
+column rank and $p$ is the number of parameter coefficients. Then we can
+estimate the variance using the MLE as
+$\hat \sigma^2_{\text{MLE}} = \frac{||\mathbf{Y}-\mathbf{X\hat\beta}||^2}{n}$
+but this gives us
+$\mathbb{E}[\hat \sigma^2_{\text{MLE}}] = \frac{n-p}n{\sigma^2}$ so
+$\text{Bias}[\hat \sigma^2_{\text{MLE}}]=-\frac{p}{n}\sigma^2 \neq 0$
+meaning that this is not an unbiased estimator. In general we estimate
+the variance, $\hat \sigma^2$, after using the data to estimate the $p$
+parameter coefficients, $\hat \beta_i$. Hence, the residuals,
+$\mathbf{e} = \mathbf{Y}-\mathbf{X\hat\beta}$, contain $n-p$ degrees of
+freedom.
 
-These results show that Sunday has the lowest estimated average electricity demand, as the coefficients for the rest of the days have positive signs. Furthermore, the difference between Sunday and Saturday is not as large.
+This is where the REML method comes in. We start by assuming a simple
+linear model , $\mathbf{Y} = \mathbf{X\beta} + \mathbf{\epsilon}$.
+Suppose we construct a $n \times (n-p)$ matrix, $\mathbf{K}$, such that
+$ \mathbf{K^T X}=0 $ and has orthonormal columns. Now consider
+$\mathbf{z} = \mathbf{K^T Y} = \mathbf{K^T X \beta} + \mathbf{K^T \epsilon} = \mathbf{K^T \epsilon}$
+and notice that this transformation removes the unknown parameter
+$\beta$ which is what causes issues when computing the MLE of $\sigma^2$
+as seen before. Furthermore, we now have
+$\mathbf{z} \sim \text{N}(0, \sigma^2 \mathbf{I}_{n-p})$. Hence by
+maximising this likelihood , $L(\mathbf{z}; \sigma^2 \mathbf{I}_{n-p})$
+with respect to $\sigma^2$ we get
+$$\hat\sigma^2_{\text{REML}}= \frac{\mathbf{z^T z}}{n-p} = \frac{\text{RSS}}{n-p}.$$
 
-This also shows that non-holidays have higher expected electricity demand than holidays, which we saw in the previous data exploration graphs. This is similar for bridge days.
+#### REML for GAMs
 
-It is interesting to note that the change in predicted demand on a bridge day is less than if it was a public holiday. This means that the expected demand is higher on bridge days than in holidays so less people take time off on bridge days compared to the holidays.
+In our case we have the following model: $$
+y_t=\beta_0 +f_1(\mathrm{Temperature}_t) +f_2(\mathrm{TimeOfYear}_t) +\alpha \mathrm{DayOfWeek}_t+\beta_1 \mathrm{Holiday}_t+\beta_2 \mathrm{BridgeDay}_t+\varepsilon_t.
+$$ and we assume that $\epsilon_t \sim \text{N}(0, \sigma^2).$ Recall
+that
+$f_1(\mathrm{Temperature}_t)= \sum^{k_1}_{j=1}b_{1,j} B_{1,j}(\mathrm{Temperature}_t)$
+and
+$f_2(\mathrm{TimeOfYear}_t)= \sum^{k_2}_{j=1}b_{2,j} B_{2,j}(\mathrm{TimeOfYear}_t)$
+where $B_{1,j}$ and $B_{2,j}$ are known basis functions with dimansion
+$k_1$ and $k_2$ respectively, and $b_{1,j}$ and $b_{2,j}$ are unknown
+coefficients. Therefore, we have $$
+y_t=\beta_0 +\sum^{k_1}_{j=1}b_{1,j} B_{1,j}(\mathrm{Temperature}_t) +\sum^{k_2}_{j=1}b_{2,j} B_{2,j}(\mathrm{TimeOfYear}_t) \\ +\alpha\mathrm{DayOfWeek}_t+ \beta_1 \mathrm{Holiday}_t+\beta_2 \mathrm{BridgeDay}_t+\varepsilon_t.
+$$ We have that the model is linear in its coefficients so we can write
+it in matrix form as $$
+\boldsymbol y = X_0\boldsymbol\beta_0+ B_1\boldsymbol b_1+ B_2\boldsymbol b_2+ \boldsymbol\varepsilon.
+$$ In GAM theory, to find estimate the unknown coefficients we aim to
+minimise an objective function composed by a goodness of fit part and a
+complexity penalty. This penalty is added because we don't want the
+smooth effect to be too complex as if it's too wiggly and fits the
+training data too well, it might find it harder to forecast using unseen
+data. Hence we want to apply penalties to both Temperature and
+TimeOfYear smooths. Therefore, instead of ordinary least squares as our
+objective fuction we use penalised least squares: $$
+||\boldsymbol y-X_0\boldsymbol\beta_0
+-B_1\boldsymbol b_1-B_2\boldsymbol b_2||^2 +\lambda_1\boldsymbol b_1^\top S_1\boldsymbol b_1 +\lambda_2\boldsymbol b_2^\top S_2\boldsymbol b_2.
+$$ Now we aim to rewite the GAM as a linear mixed model so that we can
+then apply the REML to estimate the smoothing parameters $\lambda_1$ and
+$\lambda_2$.
 
-Overall, the p-values of all of the coefficients are less than $\alpha=0.05$. This means that we reject the null hypothesis which sets the coefficient as zero. Hence every variable has an effect on the prediction.
+We can separate the smooth effects into a penalised and unpenalised
+parts. By doing this we can build two matrices (for the two smooths)
+where the unpenalised component of the smooth will belong to the null
+space of the penalty matrix ($S_1$ and $S_2$) and the penalised
+component is what contributes to the penalty. In our case we have
+something like: $$
+f_1(T_t)
+=\underbrace{f_{1,0}(\text{Temperature}_t)}_{\text{Unpenalised}}
++\underbrace{f_{1,p}(\text{Temperature}_t)}_{\text{Penalised}}.
+$$ and $$
+f_2(\text{TimeOfYear}_t)
+=f_{2,0}(\text{TimeOfYear}_t)+f_{2,p}(\text{TimeOfYear}_t).
+$$ However the exact decomposition will depend on the time of spline.
 
-### Approximate significance of smooth terms:
+------------------------------------------------------------------------
 
-- `edf`: Effective degrees of freedom give an indication of the complexity of the estimated smooth effects. A larger EDF generally indicates a more flexible fitted curve.
-- `F` and `p-value`: show us whether there is evidence that the smooth effect (a curve) contributes to the model.
+For example, the Temperature smooth uses a **thin plate regression
+spline** which --------------------. Also, the TimeOfYear smooth uses a
+**cyclic cubic regression spline** which has to repsect the periodicity
+------------------------. - What functions have a zero second
+derivative? - Which of those functions are periodic? - What happens to
+the constant component when the smooth is centered?
 
-`TimeOfYear` has the greater EDF, showing that it has a more complex fitted smooth effect.
+------------------------------------------------------------------------
 
-The estimated smooth for `TimeOfYear` is more complex than that for temperature. This can also be seen from the previous data exploration analysis, when we look at the curves between time of year and demand, and temperature and demand, where the latter has a less complex curve.
+Hence, after reparametrising the basis functions we can rewrite the GAM
+as a linear mixed model: $$
+\boldsymbol y=X\boldsymbol\beta
++Z_1\boldsymbol b_1
++Z_2\boldsymbol b_2
++\boldsymbol\varepsilon.
+$$ Now, assume that we have
+$\boldsymbol b_1\sim N(\boldsymbol 0,\sigma_{b_1}^2 I_{q_1})$ and
+$\boldsymbol b_2\sim N(\boldsymbol 0,\sigma_{b_2}^2 I_{q_2}),$ where
+$q_1$ and $q_2$ are the number of penalised coefficients respectively.
+Further, recall that we have the initial assumption of
+$\boldsymbol\varepsilon\sim N(\boldsymbol 0,\sigma^2I_n)$ and note that
+all of these are mutually independent.
 
-It is beneficial to use a GAM rather than a linear regression because a GAM fits nonlinear patterns and is able to make predictions based on these.
+From the linear mixed model form of the GAM we have that $$
+\boldsymbol y\mid\boldsymbol\beta,\boldsymbol b_1,\boldsymbol b_2
+\sim N(X\boldsymbol\beta+Z_1\boldsymbol b_1 + Z_2\boldsymbol b_2,\sigma^2I_n).
+$$ with density $$
+p(\boldsymbol y\mid\boldsymbol\beta,
+\boldsymbol b_1,\boldsymbol b_2)=(2\pi\sigma^2)^{-n/2}
+\exp\left(
+-\frac{
+\|\boldsymbol y-X\boldsymbol\beta-Z_1\boldsymbol b_1-Z_2\boldsymbol b_2\|^2
+}{2\sigma^2}
+\right).
+$$ Since $\boldsymbol b_1\sim N(\boldsymbol 0,\sigma_{b_1}^2 I_{q_1})$
+and \$ \boldsymbol b_2\sim N(\boldsymbol 0,\sigma\_*{b_2}\^2 I*{q_2}),\$
+we have $$ p(\boldsymbol b_1)
+=(2\pi\sigma_{b_1}^2)^{-q_1/2}
+\exp\left(
+-\frac{\boldsymbol b_1^\top\boldsymbol b_1}
+{2\sigma_{b_1}^2}
+\right)$$ and $$p(\boldsymbol b_2) =(2\pi\sigma_{b_2}^2)^{-q_2/2}
+\exp\left(-\frac{\boldsymbol b_2^\top\boldsymbol b_2}
+{2\sigma_{b_2}^2}\right).$$ By independence we have that
+$p(\boldsymbol y,\boldsymbol b_1,\boldsymbol b_2 \mid\boldsymbol\beta)=p(\boldsymbol y\mid\boldsymbol\beta,\boldsymbol b_1,\boldsymbol b_2)p(\boldsymbol b_1)p(\boldsymbol b_2)$
+and by taking the log and maximising with respect to
+$\boldsymbol\beta,\boldsymbol b_1$ and $\boldsymbol b_2$ we end up with
+the obsective function $$
+\frac{1}{\sigma^2}
+\|\boldsymbol y-X\boldsymbol\beta
+-Z_1\boldsymbol b_1-Z_2\boldsymbol b_2\|^2
++\frac{1}{\sigma_{b_1}^2}
+\boldsymbol b_1^\top\boldsymbol b_1
++\frac{1}{\sigma_{b_2}^2}
+\boldsymbol b_2^\top\boldsymbol b_2
+$$ multiplying everything by $\sigma^2$ we get $$
+\|\boldsymbol y-X\boldsymbol\beta
+-Z_1\boldsymbol b_1-Z_2\boldsymbol b_2\|^2
++\frac{\sigma^2}{\sigma_{b_1}^2}
+\boldsymbol b_1^\top\boldsymbol b_1
++\frac{\sigma^2}{\sigma_{b_2}^2}
+\boldsymbol b_2^\top\boldsymbol b_2
+$$ and comparing this with our original penalsied least squares notice
+that $\lambda_1 = \frac{\sigma^2}{\sigma_{b_1}^2}$ and
+$\lambda_2 = \frac{\sigma^2}{\sigma_{b_2}^2}$.
 
-### Overall model performance
+Here is where REML gets applied - to estimate the optimal smoothing
+parameter.
 
-We can see that the adjusted R-squared is quite large (0.96), showing that the model explains the variation in the training data well after adjusting for model complexity.
+We know that
+$\boldsymbol y=X\boldsymbol\beta+Z_1\boldsymbol b_1+Z_2\boldsymbol b_2+\boldsymbol\varepsilon$
+and by integrating the joint density 
+$p(\boldsymbol y,\boldsymbol b_1,\boldsymbol b_2 \mid\boldsymbol\beta)=p(\boldsymbol y\mid\boldsymbol\beta,\boldsymbol b_1,\boldsymbol b_2)p(\boldsymbol b_1)p(\boldsymbol b_2)$
+with respect to $\mathbf{b}_1$ and $\mathbf{b}_2$ we obtain the marginal density
+$\boldsymbol y\mid\boldsymbol\beta\sim N(X\boldsymbol\beta,V)$
 
-***TO CHECK IF THE MODEL WILL FIT UNSEEN DATA WELL I NEED TO CALCULATE MAE AND RMSE***
+where
+$V=\sigma^2I_n+\sigma_{b_1}^2Z_1Z_1^\top+\sigma_{b_2}^2Z_2Z_2^\top.$ We
+construct a $n \times n$ matrix, $\mathbf{K}$ that eliminates the
+effects of $\beta$ so such that $\mathbf{K^T X} = 0$ in which case we
+get $ \mathbf{z} = \mathbf{K}^\top\boldsymbol y \sim N(0,K ^ \top VK).$ By maximising this likelihood with respect to
+$\sigma^2, \sigma^2_{b_1}$ and $\sigma^2_{b_2}$ to estimate
+$\hat\sigma^2, \hat\sigma^2_{b_1}$ and $\hat\sigma^2_{b_2}$ respectively
+and consequently obtain
+$\widehat{\lambda}_1=\frac{\widehat{\sigma}^2}{\widehat{\sigma}_{b_1}^2}$
+and
+$\widehat{\lambda}_2=\frac{\widehat{\sigma}^2}{\widehat{\sigma}_{b_2}^2}.$
 
-### Smooth effect plots
+### Analysing results
 
-Firstly, note that the plots show each estimated smooth effect against its covariate. The line shows the estimated smooth and the shaded area shows the uncertainty band.
+#### Parametric coefficients results
 
-We can see that the `TimeOfYear` plot shows a more complex curve than the temperature plot, which agrees with the `EDF` values found in the summary table.
+The **intercept** assumes that it is not a holiday or a bridge day, that
+it's a Sunday and it corresponds to the smooths' centred at zero
+contributions.
 
-The uncertainty band shows an approximate pointwise 95% confidence interval for the estimated smooth. Furthermore, the small marks at the bottom show the locations of the training observations.
+All of the `DayOfWeek` coefficients have a positive **sign**. This shows
+that, holding the other variables fixed, the estimated average demand is
+higher compared to Sunday. However, the signs of Holiday1 and BridgeDay1
+are negative, meaning that on average there is greater estimated
+electricity demand on days that are not holidays or bridge days, holding
+the other variables fixed.
+
+The **magnitude** of the coefficients show the estimated differences in
+average demand, holding the other variables fixed: \* a Sunday and the
+respective day of the week \* a holiday and a non-holiday \* a bridge
+day and not a bridge day
+
+These results show that Sunday has the lowest estimated average
+electricity demand, as the coefficients for the rest of the days have
+positive signs. Furthermore, the difference between Sunday and Saturday
+is not as large.
+
+This also shows that non-holidays have higher expected electricity
+demand than holidays, which we saw in the previous data exploration
+graphs. This is similar for bridge days.
+
+It is interesting to note that the change in predicted demand on a
+bridge day is less than if it was a public holiday. This means that the
+expected demand is higher on bridge days than in holidays so less people
+take time off on bridge days compared to the holidays.
+
+Overall, the p-values of all of the coefficients are less than
+$\alpha=0.05$. This means that we reject the null hypothesis which sets
+the coefficient as zero. Hence every variable has an effect on the
+prediction.
+
+#### Approximate significance of smooth terms:
+
+- `edf`: Effective degrees of freedom give an indication of the
+  complexity of the estimated smooth effects. A larger EDF generally
+  indicates a more flexible fitted curve.
+- `F` and `p-value`: show us whether there is evidence that the smooth
+  effect (a curve) contributes to the model.
+
+`TimeOfYear` has the greater EDF, showing that it has a more complex
+fitted smooth effect.
+
+The estimated smooth for `TimeOfYear` is more complex than that for
+temperature. This can also be seen from the previous data exploration
+analysis, when we look at the curves between time of year and demand,
+and temperature and demand, where the latter has a less complex curve.
+
+It is beneficial to use a GAM rather than a linear regression because a
+GAM fits nonlinear patterns and is able to make predictions based on
+these.
+
+#### Overall model performance
+
+We can see that the adjusted R-squared is quite large (0.96), showing
+that the model explains the variation in the training data well after
+adjusting for model complexity.
+
+***TO CHECK IF THE MODEL WILL FIT UNSEEN DATA WELL I NEED TO CALCULATE
+MAE AND RMSE***
+
+#### Smooth effect plots
+
+Firstly, note that the plots show each estimated smooth effect against
+its covariate. The line shows the estimated smooth and the shaded area
+shows the uncertainty band.
+
+We can see that the `TimeOfYear` plot shows a more complex curve than
+the temperature plot, which agrees with the `EDF` values found in the
+summary table.
+
+The uncertainty band shows an approximate pointwise 95% confidence
+interval for the estimated smooth. Furthermore, the small marks at the
+bottom show the locations of the training observations.
 
 **Temperature smooth:**
 
-The `Temperature` smooth has a nonlinear U shaped curve, with a minimum point at about 15°C. The smooth decreases up until 15°C and then increases at a lower rate. This looks similar to the temperature versus demand curve from the data exploration.
+The `Temperature` smooth has a nonlinear U shaped curve, with a minimum
+point at about 15°C. The smooth decreases up until 15°C and then
+increases at a lower rate. This looks similar to the temperature versus
+demand curve from the data exploration.
 
-Similarly to when I analysed the temperature versus demand curve, demand increases as temperatures become colder as people use heating. When temperatures become warmer beyond a certain point, people may start using air conditioning more, increasing demand.
+Similarly to when I analysed the temperature versus demand curve, demand
+increases as temperatures become colder as people use heating. When
+temperatures become warmer beyond a certain point, people may start
+using air conditioning more, increasing demand.
 
-Uncertainty is greatest towards the higher temperatures, which makes sense since there are fewer observations at higher temperatures.
+Uncertainty is greatest towards the higher temperatures, which makes
+sense since there are fewer observations at higher temperatures.
 
 **Time of year smooth:**
 
-Towards the warmer months, the smooth contribution to electricity demand drops, while it is highest towards the colder months, showing a seasonal effect.
+Towards the warmer months, the smooth contribution to electricity demand
+drops, while it is highest towards the colder months, showing a seasonal
+effect.
 
-The smooth's contribution is highest towards the beginning of the year, i.e. January/February, and lowest around May to September.
+The smooth's contribution is highest towards the beginning of the year,
+i.e. January/February, and lowest around May to September.
 
-Seeing that this smooth has an effect on the response might make us wonder why might there still be a seasonal effect after accounting for temperature? Temperature is already in your model. However there are other things that change throughout the year at the same `Temperature` such as daylight, school holidays, seasonal activities, etc. ***Also consider overlap between seasonal and temperature effects (concurvity)!!!!!!!!!!!!!***
+Seeing that this smooth has an effect on the response might make us
+wonder why might there still be a seasonal effect after accounting for
+temperature? Temperature is already in your model. However there are
+other things that change throughout the year at the same `Temperature`
+such as daylight, school holidays, seasonal activities, etc. ***Also
+consider overlap between seasonal and temperature effects
+(concurvity)!!!!!!!!!!!!!***
 
-It is important to note that the two endpoints match and have less uncertainty. This makes sense since a cyclic spline join the two endpoints which is what we need as `TimeOfYear` goes from 0 to 1 resetting each year.
+It is important to note that the two endpoints match and have less
+uncertainty. This makes sense since a cyclic spline join the two
+endpoints which is what we need as `TimeOfYear` goes from 0 to 1
+resetting each year.
 
-Now we extend this to all the 24 hours using a `for` loop. ***(NOTE THIS MAKES IT COMPUTATIONALLY MORE EXPENSIVE!! COULD TRY VECTORIZATION MYSELF LAPPLY() DOES THIS)***
+## Fitting 24 GAMs
+
+Now we extend this to all the 24 hours using a `for` loop. ***(NOTE THIS
+MAKES IT COMPUTATIONALLY MORE EXPENSIVE!! COULD TRY VECTORIZATION MYSELF
+LAPPLY() DOES THIS)***
 
 ```{r}
 # Create a list to store the 24 GAMs
