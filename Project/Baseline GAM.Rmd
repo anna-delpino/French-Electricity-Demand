@@ -150,8 +150,8 @@ the following ninth observation which in our case would the ninth day.
 
 ### REML
 
-[CITE S WOOD BOOK FOR THE CONNECTION WITH LINEAR MIXED MODELS] 
-#### Method
+[CITE S WOOD BOOK FOR THE CONNECTION WITH LINEAR MIXED MODELS] \####
+Method
 
 Notice that when fitting our GAM we're applying `method = REML`. REML
 (restricted maximun likelihood) is a method that is used to estimate the
@@ -177,7 +177,7 @@ freedom.
 This is where the REML method comes in. We start by assuming a simple
 linear model , $\mathbf{Y} = \mathbf{X\beta} + \mathbf{\epsilon}$.
 Suppose we construct a $n \times (n-p)$ matrix, $\mathbf{K}$, such that
-$ \mathbf{K^T X}=0 $ and has orthonormal columns. Now consider
+\$ \mathbf{K^T X}=0 \$ and has orthonormal columns. Now consider
 $\mathbf{z} = \mathbf{K^T Y} = \mathbf{K^T X \beta} + \mathbf{K^T \epsilon} = \mathbf{K^T \epsilon}$
 and notice that this transformation removes the unknown parameter
 $\beta$ which is what causes issues when computing the MLE of $\sigma^2$
@@ -304,16 +304,17 @@ parameter.
 
 We know that
 $\boldsymbol y=X\boldsymbol\beta+Z_1\boldsymbol b_1+Z_2\boldsymbol b_2+\boldsymbol\varepsilon$
-and by integrating the joint density 
+and by integrating the joint density
 $p(\boldsymbol y,\boldsymbol b_1,\boldsymbol b_2 \mid\boldsymbol\beta)=p(\boldsymbol y\mid\boldsymbol\beta,\boldsymbol b_1,\boldsymbol b_2)p(\boldsymbol b_1)p(\boldsymbol b_2)$
-with respect to $\mathbf{b}_1$ and $\mathbf{b}_2$ we obtain the marginal density
-$\boldsymbol y\mid\boldsymbol\beta\sim N(X\boldsymbol\beta,V)$
+with respect to $\mathbf{b}_1$ and $\mathbf{b}_2$ we obtain the marginal
+density $\boldsymbol y\mid\boldsymbol\beta\sim N(X\boldsymbol\beta,V)$
 
 where
 $V=\sigma^2I_n+\sigma_{b_1}^2Z_1Z_1^\top+\sigma_{b_2}^2Z_2Z_2^\top.$ We
 construct a $n \times n$ matrix, $\mathbf{K}$ that eliminates the
 effects of $\beta$ so such that $\mathbf{K^T X} = 0$ in which case we
-get $ \mathbf{z} = \mathbf{K}^\top\boldsymbol y \sim N(0,K ^ \top VK).$ By maximising this likelihood with respect to
+get \$ \mathbf{z} = \mathbf{K}\^\top\boldsymbol y \sim N(0,K \^ \top
+VK).\$ By maximising this likelihood with respect to
 $\sigma^2, \sigma^2_{b_1}$ and $\sigma^2_{b_2}$ to estimate
 $\hat\sigma^2, \hat\sigma^2_{b_1}$ and $\hat\sigma^2_{b_2}$ respectively
 and consequently obtain
@@ -331,15 +332,19 @@ contributions.
 
 All of the `DayOfWeek` coefficients have a positive **sign**. This shows
 that, holding the other variables fixed, the estimated average demand is
-higher compared to Sunday. However, the signs of Holiday1 and BridgeDay1
-are negative, meaning that on average there is greater estimated
-electricity demand on days that are not holidays or bridge days, holding
-the other variables fixed.
+higher compared to Sunday. However, the signs of `Holiday1` and
+`BridgeDay1` are negative, meaning that on average there is greater
+estimated electricity demand on days that are not holidays or bridge
+days, holding the other variables fixed.
 
 The **magnitude** of the coefficients show the estimated differences in
-average demand, holding the other variables fixed: \* a Sunday and the
-respective day of the week \* a holiday and a non-holiday \* a bridge
-day and not a bridge day
+average demand, holding the other variables fixed:
+
+- a Sunday and the respective day of the week
+
+- a holiday and a non-holiday
+
+- a bridge day and not a bridge day
 
 These results show that Sunday has the lowest estimated average
 electricity demand, as the coefficients for the rest of the days have
@@ -431,14 +436,228 @@ Seeing that this smooth has an effect on the response might make us
 wonder why might there still be a seasonal effect after accounting for
 temperature? Temperature is already in your model. However there are
 other things that change throughout the year at the same `Temperature`
-such as daylight, school holidays, seasonal activities, etc. ***Also
-consider overlap between seasonal and temperature effects
-(concurvity)!!!!!!!!!!!!!***
+such as daylight, school holidays, seasonal activities, etc.
 
 It is important to note that the two endpoints match and have less
 uncertainty. This makes sense since a cyclic spline join the two
 endpoints which is what we need as `TimeOfYear` goes from 0 to 1
 resetting each year.
+
+### Concurvity of smooths
+
+***Also consider overlap between seasonal and temperature effects
+(concurvity)!!!!!!!!!!!!!***
+
+#### Linear model example - multicollinearity
+
+To understand the concept of concurvity of smooths we start by explainig
+what multicollinearity in a linear model i sand then extend this to
+GAMs.
+
+Asuume we have a multiple linear regression model
+$Y = \beta_0 +\beta_1 X_1 +\beta_2 X_2 +\epsilon$ where we want to
+estimate the parameters $\beta_1$ and $\beta_2$. Multicollinearity
+happens when the parameters can be expressed as a linear combination of
+other predictors.
+
+Assume that in our model $X_2 = 2X_1$. Then we have
+$Y= \beta_0 +\beta_1 X_1 +\beta_2 X_2 +\epsilon = \beta_0 +(\beta_1 +2 \beta_2) X_2 +\epsilon.$
+Suppose we estimate that $\beta_1 +2 \beta_2 = 10$ then there are
+infinitely many solutions resulting in an identifiability problem.
+
+This means that some columns of the model matrix $X_1$ are linearly
+dependent which results in $X_1^T X_1$ being singular and not
+invertible. Hence the OLS estimator
+$\widehat{\boldsymbol\beta}=(X^\top X)^{-1}X^\top\boldsymbol y$ cannot
+be computed.
+
+#### Concurvity for GAMs
+
+Multicollinearity involves linear relationships but GAMs lets us model
+non linear relationships. Hence the problem of concurvity can happen
+when parameters or smooths can be expressed as not necessarily linear
+relationships of one another.
+
+Consider the smooths of our GAM
+$f_1(\mathrm{Temperature}_t) +f_2(\mathrm{TimeOfYear}_t)$. We want to
+estimate these two functions separately because they explain different
+patterns in electricity demand. However, `Temperature` depends in
+`TimeOfYear`.
+
+Suppose that `Temperature` can be approximated by a smooth function of
+`TimeOfYear`, $\text{Temperarure}_{12}= h(\text{TimeOfYear}_{12}).$ This
+relationship can be seen from he following graph:
+
+```{r}
+ggplot(data, aes(x = TimeOfYear, y = Temperature)) +
+
+  geom_line(alpha = 0.3) +
+
+  geom_smooth(
+    method = "gam",
+    formula = y ~ s(x, bs = "cs"),
+    colour = "blue",
+    se = FALSE
+  ) +
+
+  labs(
+    title = "Temperature over time of year",
+    x = "Time of year",
+    y = "Temperature"
+  ) +
+
+  theme_minimal()
+```
+
+Substituting this to our GAM leaves with approximately $$
+y_t={}\beta_0
++f_1(h(\mathrm{TimeOfYear}_t))\\
++f_2(\mathrm{TimeOfYear}_t)\\
++\alpha_{\mathrm{DayOfWeek}_t}\\
++\beta_1\mathrm{Holiday}_t\\
++\beta_2\mathrm{BridgeDay}_t
++\varepsilon_t
+$$ or similarly in matrix notation we have that
+$\boldsymbol y=X_0\boldsymbol\beta_0+B_1\boldsymbol c_1+B_2\boldsymbol c_2+ \boldsymbol\varepsilon$
+where $B_1\boldsymbol c_1\approx B_2\boldsymbol c_2$. Now that both
+smooths can be written as functions of `TimeOfYear` it introduces the
+issue of concurvity.
+
+This is a problem because if the Demand changes drastically with a time
+of year we wouldn't be able to tell if this change occurs because of the
+change in temperature of in the time of year.
+
+In reality, temperatures vary within the same season so the concurvity
+is likely to be wrong.
+
+Now we can use the `concurvity()` function to evaluate these results
+from our GAM.
+
+[REFERENCE:
+<https://stat.ethz.ch/R-manual/R-devel/library/mgcv/html/concurvity.html>]
+
+```{r}
+concurvity(gam_12, full = FALSE) # FALSE tells us that the output is the pairwise concurvity measures between each smooth term
+```
+
+This output shows us the pairwise concurvity of the components of our
+GAM where the components are:
+
+- `para` : which are the parametric effect so `DayOfWeek`, `Holiday` and
+  `Bridegday`.
+- `s(Temperature)` : temperature smooth.
+- `s(TimeOfYear)` : seasonal smooth.
+
+Where these results are shown in three different matrices, `worst`,
+`observed` and `estimate`, which calculate concurvity in different ways.
+
+Recall the `Temperature` smooth $\mathbf{f}_1 = B_1\mathbf{c}_1$ and
+assume that we can write it as $\mathbf{f}_1 = \mathbf{g}+\mathbf{r},$
+where $\mathbf{g}$ is the part that can be represented by `TimeOfYear`
+and $\mathbf{r}$ is the remaining part. We can measure the overlap
+between the two smooths by $$\frac{\|\boldsymbol g\|^2}
+{\|\boldsymbol f_1\|^2}.$$
+
+The three matrices calculate this measure differently
+
+1.  `worst`\
+    We know that the smooth has different shapes depending on the basis
+    used to build it, $\mathbf{f}_1 = B_1 \mathbf{c}_1.$ The `worst`
+    measure considers all nonzero smooths in the basis and calculates
+    the greatest overlap between two smooths i.e. $$C_{\mathrm{worst}}
+    =\max_{\boldsymbol c_1:\,B_1\boldsymbol c_1\ne0}
+    \frac{\|\boldsymbol g\|^2}
+    {\|B_1\boldsymbol c_1\|^2}.$$
+
+2.  `observed`\
+    This measures the overlap using the estimated coefficients by our
+    GAM, \$ \mathbf{\hat c}\_1\$. So it calculates how much the smooth
+    fitted by the GAM can be caluclated by the other smooth.
+    $$C_{\mathrm{observed}}
+    =\frac{\|\boldsymbol g\|^2}
+    {\|B_1\mathbf{\hat c}_1\|^2}.$$
+
+3.  `estimate`\
+    Recall that $$ B_1= \begin{pmatrix}
+    B_{11}(T_1)&\cdots&B_{1k}(T_1)\\
+    \vdots&\ddots&\vdots\\
+    B_{11}(T_n)&\cdots&B_{1k}(T_n)
+    \end{pmatrix}$$. `estimate` measures the overlap between smooths by
+    how much the basis functions of the `Temperature` smooth, $B_1$, can
+    be represented by the basis functions of the `TimeOfYear` smooth.
+    $$C_{\mathrm{estimate}}
+    =\frac{\|B_1\|^2_F}
+    {\|B_2\|^2_F} = \frac{\sum_i\sum_j B_{1ij}^2
+    }{\sum_i\sum_j B_{2ij}^2}$$
+    
+Now we check our results:
+
+```{r}
+conc_12 <- concurvity(gam_12, full = FALSE)
+
+round(conc_12$worst, 3)
+round(conc_12$observed, 3)
+round(conc_12$estimate, 3)
+```
+
+- `worst`\
+
+We obtained $C_{\text{worst}} = 0.867$ for both: the `Temperature` smooth representing the `TimeOfYear` smooth and `TimeOfYear` representing `Temperature`.
+This number being close to 1 represents high potential for concurvity between these smooths. However, this is the worst possible combination of smooths so it's best to compare these numbrs with the other matrices too. Also, these numbers are the same since the `worst` measure is symmetric.
+
+- `observed`\
+
+The 0.758 tells us that a large part of teh `TimeOfYear` smooth can be represented by the `Temperature` smooth. The  0.573  also tells us that a large part of the `Temperature` smooth can be represented by the `TimeOfYear` smooth.
+
+These results are smaller than the `worst` results meaning that the GAM doesn't estimate the worst possible regression coefficients but its estimates still exert a high overlap between smooths.
+
+- `estimate`\
+
+Here we get a larger difference between the two smooths: 0.659 concurvity for the `TimeOfYear` smooth being represented by the `Temperature` smooth and 0.210 concurvity for the `Temperature` smooth being represented by the `TimeOfYear` smooth.
+
+This suggests that the `Temperature` basis space is more explainable by the `TimeOfYear` basis space than viceversa.
+
+The difference in change in measure between `estimate` and `observed` isn't a contradiction. It tells us that the `TimeOfYear` basis has a large overlap with the `Temperature` basis while this latter doesn't with the `TimeOfYear` basis (maybe this is telling us that the `Temperature` basis has a larger dimension than the `TimeOfYear` basis).
+
+### Is this an issue?
+
+As we explored, we saw that there is concurvity between the smooth effects but this does not need to be removed depeding on what I want to achieve with my model. I want to nverstigate whether concurvity reduces forecasting performance.
+
+We investigate this by fitting two new models without one of the smooths and checking the performance.
+
+```{r}
+# only temperature smooth
+gam_12_temp <- gam(
+  Demand ~
+    s(Temperature) +
+    DayOfWeek +
+    Holiday +
+    BridgeDay,
+  data = train_12,
+  method = "REML"
+)
+# only time of year smooth
+gam_12_season <- gam(
+  Demand ~
+    s(TimeOfYear, bs = "cc") +
+    DayOfWeek +
+    Holiday +
+    BridgeDay,
+  data = train_12,
+  method = "REML",
+  knots = list(TimeOfYear = c(0, 1))
+)
+# checking difference
+plot(gam_12, pages = 1, shade = TRUE)
+plot(gam_12_temp, shade = TRUE)
+plot(gam_12_season, shade = TRUE)
+```
+- Does removing the seasonal smooth change the shape of the temperature smooth significantly?
+
+We can see that removing the `TimeOfYear` smooth changes the shape of the `Temperature` smooth by lowinng 
+
+- Does removing temperature change the seasonal smooth significantly?
+- Are the estimated individual effects sensitive to the inclusion of another predictor?
 
 ## Fitting 24 GAMs
 
