@@ -654,10 +654,38 @@ plot(gam_12_season, shade = TRUE)
 ```
 - Does removing the seasonal smooth change the shape of the temperature smooth significantly?
 
-We can see that removing the `TimeOfYear` smooth changes the shape of the `Temperature` smooth by lowinng 
+We can see that removing the `TimeOfYear` smooth changes the shape of the `Temperature` smooth by lowering the maximum smooth effect and widenining the shape (not as clearly u-shaped). But overall quite similar 
 
 - Does removing temperature change the seasonal smooth significantly?
+
+Removing the `Temperature` smooth makes the `TimeOfYear` smooth less wiggly but overall the numbers are quite similar and start and end points are the same.
+
 - Are the estimated individual effects sensitive to the inclusion of another predictor?
+
+Hence, it doesn't seem like the individual smooth effects change that much when the other gets removed. 
+
+Now we check the performance results of the GAMs by checking if their predictive performance changes.
+
+```{r}
+performance <- function(model) {
+  c(
+    Adj_R2 = summary(model)$r.sq,
+    RMSE = sqrt(mean(residuals(model, type = "response")^2)),
+    MSE = mean(residuals(model, type = "response")^2)
+  )
+}
+
+results <- rbind(
+  Original = performance(gam_12),
+  Temperature_only = performance(gam_12_temp),
+  TimeOfYear_only = performance(gam_12_season)
+)
+
+round(results, 3)
+```
+From this experiment we can see that the $R^2_{adj}$ is highest for our original GAM telling us that adding both smooth effects has the best model performance. Furthermore, we can see that both RMSE and MSE are lowest for our original GAM, again telling us that it has the best training performance. 
+
+Therefore, we conclude that although there is concurvity within our original model, we still choose this as it has the bets training performance.
 
 ## Fitting 24 GAMs
 
@@ -702,4 +730,237 @@ summary(gam_models[["19"]])
 plot(gam_models[["03"]], pages = 1)
 plot(gam_models[["12"]], pages = 1)
 plot(gam_models[["19"]], pages = 1)
+
+# important results
+hourly_results <- t(sapply(gam_models, performance))
+round(hourly_results, 3)
 ```
+- `Temperature` smooth:\
+    Overall all three graphs show a U-shaped smooth with the 19:00 reaching the lowest minimum. Futher, the temperature ranges vary depending on the hour since for example, the 3:00 GAM has temperatures ranging from -5 to 25 degrees, while the 19:00 GAM has temperatures ranging from 0 to 30 degrees.
+    
+We can see that the 19:00 has the highest `edf` compared to the other ones which makes sense as it has a more noticeable curve compared to the rest.
+    
+- `TimeOfYear` smooth:\
+    The three graphs have a similar shape with start and end points matching but at different oints depending on the graph we're looking at. Furthermore, the 3:00 GAM has a less complex smooth compred to the 19:00 GAM which is more wiggly and the 12:00 GAM has a midpoint between the two.
+    
+The 12:00 GAM has highest `edf` compared to the other ones which is interesting as it doesn't appear more wiggly than the others.
+
+- Parametric effects:\
+   Notice that for our 3:00 GAM `DayOfTheWeek1` aka Monday has p-value 0.3974 \> 0.05 and similarly `Holiday1` aka days of public holidays has p-value 0.0969 \> 0.05 so we reject $\text{H}_0$ meaning that these two parameters have no effect on our 3:00 GAM.
+   
+   On the other hand, the rest of the GAMs all show that the days of the weeks, holidays and bridge days have an efffect on our GAMs.
+
+- Overall performance results:\
+    `Adj_R2` shows that overall every GAM has a high $R_{adj}^2$ value so good training performance. The minimum $R_{adj}^2$ is achieved by the 2:00 GAM with a value of 0.941. While the maximum $R_{adj}^2$ is achieved by both 20:00 and 21:00 GAMs with a value of 0.969.\
+    `RMSE` and `MAE` show that the 00:00 GAM has the lowest of both of these results. Hence this GAM has the lowest error.
+    Furthermore, the 21:00 GAM has lower MSE nad RMSE compared to the 20:00 GAM meaning that the best performing GAM is the 21:00 one. 
+    
+Overall, the results show good performance from all of the 24 different GAMs. I will fit one GAM for all of the observations which I will use to compare perfromance results:
+
+```{r}
+gam_all <- gam(
+  Demand ~
+    as.factor(Hour) +
+    s(Temperature) +
+    s(TimeOfYear, bs = "cc") +
+    DayOfWeek +
+    Holiday +
+    BridgeDay,
+  data = train_dat,
+  method = "REML",
+  knots = list(TimeOfYear = c(0, 1))
+)
+
+summary(gam_all)
+```
+From these results we can see that the overall training perfomance has decreased as its $R^2_{adj}$ decreased compared to the 24 different GAMs results.
+
+
+## Producing forecasts
+
+### Validation Data
+
+From `Data Cleaning.Rmd` I defined the different training, testing and validating sets. For our initial baseline GAM fitting I used the `pre_covid` data and separated it into hourly observations to create `train_dat` to train the individual 24 different GAMs.
+
+To validate this baseline GAMs I will use the `hard_lockdown` data. This data contains quite different values of `Demand` since this is when covid hit and people where stuck inside their chomes causing schools and large factories to shut down meaning that the overall electricity demand in france dropped.
+
+Now I will split this validation set into hourly data so that we can apply this into the 24 different GAMs.
+
+```{r}
+# create validation data
+validation_dat <- hard_lockdown %>%
+  mutate(
+    Hour = hour(with_tz(Date, tzone = "Europe/Paris")),
+    DayOfWeek = factor(DayOfWeek, levels = levels(train_dat$DayOfWeek)),
+    Holiday = factor(Holiday, levels = levels(train_dat$Holiday)),
+    BridgeDay = factor(BridgeDay, levels = levels(train_dat$BridgeDay))
+  ) %>%
+  arrange(Date)
+
+#check validation data
+table(validation_dat$Hour)
+range(validation_dat$Date)
+
+nrow(validation_dat)
+
+max(train_dat$Date) < min(validation_dat$Date)# Check that validation occurs after training
+
+
+colSums(is.na(validation_dat[, c(
+  "Date", "Hour", "Demand", "Temperature",
+  "TimeOfYear", "DayOfWeek", "Holiday", "BridgeDay"
+)]))# Check for missing values in the required variables
+```
+Notice that at 2:00 there are 55 observations while at every other other there are 56 observations. This is to be expected becasue France switched to daylight saving time during this period. Hence this issue doesn't require any correction.
+
+```{r}
+required_vars <- c(
+  "Date", "Hour", "Demand", "Temperature",
+  "TimeOfYear", "DayOfWeek", "Holiday", "BridgeDay"
+)
+
+missing_obs <- validation_dat %>%
+  filter(if_any(all_of(required_vars), is.na))
+
+missing_obs
+
+```
+Here we can see that the missing values all come from the same observation which is the 2:00 am one which is because of the clocks moving forward.
+
+### Generating predictions
+
+Now we start generating our inital predictions. We use the following framework to write the for loop: Validation data > Hour[x] > GAM[x] > Prediction[x] > table of predictions.
+
+```{r}
+# Create an empty vector to store predictions
+pred_hourly <- rep(NA_real_, nrow(validation_dat))
+
+for (h in 0:23) {
+
+  # Identify observations corresponding to hour h
+  idx <- which(validation_dat$Hour == h)
+
+  if (length(idx) > 0) {
+
+    # Retrieve the corresponding GAM
+    model <- gam_models[[sprintf("%02d", h)]]
+
+    # Predict demand for those observations
+    pred_hourly[idx] <- predict(
+      model,
+      newdata = validation_dat[idx, ],
+      type = "response"
+    )
+  }
+}
+
+# Add predictions to the validation dataset
+validation_dat$Pred_Hourly <- pred_hourly
+
+head(validation_dat)
+```
+
+The predictions are added as an extra column in the validation data. Now we check the errors committed by our baseline GAM:
+
+```{r}
+validation_dat <- validation_dat %>%
+  mutate(
+    Error_Hourly = Demand - Pred_Hourly
+  )
+
+head(
+  validation_dat %>%
+    select(
+      Date, Hour, Demand,
+      Pred_Hourly,
+      Error_Hourly
+    )
+)
+```
+
+If we get a positive error then the model underestimates demand while if we get a negative error the model over estimates demand. 
+
+It makes sense to see that the errors are large and negative since this data starts from when lockdown started which is the period in which the electricity demand suddenly dropped.
+
+```{r}
+ggplot(validation_dat, aes(x = Date)) +
+  geom_line(aes(y = Demand, colour = "Observed")) +
+  geom_line(aes(y = Pred_Hourly, colour = "24 GAMs"))  +
+  labs(
+    title = "Electricity demand predictions during lockdown",
+    x = "Date",
+    y = "Demand (MW)",
+    colour = "Model"
+  ) +
+  theme_minimal()
+```
+From this plot we can see that the model which fits a different GAM for every hour shows that it made higher predictions than what it actually was observed.
+
+### Single GAM comparison
+
+Now I want to check whether modelling with a single GAM for all hours improves the error or if our ida of fititng 24 different models still gives the better predictive performance.
+
+```{r}
+validation_dat$Pred_Single <- predict(
+  gam_all,
+  newdata = validation_dat,
+  type = "response"
+)
+validation_dat <- validation_dat %>%
+  mutate(
+    Error_Single = Demand - Pred_Single
+  )
+
+head(
+  validation_dat %>%
+    select(
+      Date, Hour, Demand, Pred_Single, Error_Single
+    )
+)
+
+
+ggplot(validation_dat, aes(x = Date)) +
+  geom_line(aes(y = Demand, colour = "Observed")) +
+  geom_line(aes(y = Pred_Hourly, colour = "24 GAMs")) +
+  geom_line(aes(y = Pred_Single, colour = "Single GAM")) +
+  labs(
+    title = "Electricity demand predictions during lockdown",
+    x = "Date",
+    y = "Demand (MW)",
+    colour = "Model"
+  ) +
+  theme_minimal()
+```
+
+We can see that the single GAM has a similar pattern as the 24 GAMs. However, since we saw before that the $R^2_{adj}$ was higher for the 24 different GAMs we keep choosing that as our better performance model.
+
+### Checking performance
+
+We start by checking the RMSE and the MAE where $\mathrm{RMSE}=\sqrt{\frac{1}{n}\sum_{t=1}^n e_t^2}$
+and
+$\mathrm{MAE}=\frac{1}{n}\sum_{t=1}^n|e_t|.$
+```{r}
+overall_results <- data.frame(
+  Model = c("24 GAMs", "Single GAM"),
+
+  RMSE = c(
+    sqrt(mean(validation_dat$Error_Hourly^2)),
+    sqrt(mean(validation_dat$Error_Single^2))
+  ),
+
+  MAE = c(
+    mean(abs(validation_dat$Error_Hourly)),
+    mean(abs(validation_dat$Error_Single))
+  )
+)
+
+overall_results
+```
+
+Notice that the RMSE and MAE are both lower from the 24 GAMs compared to the single GAM. 
+
+
+
+
+
+
