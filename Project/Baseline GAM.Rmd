@@ -45,7 +45,7 @@ where $h=0,1,\ldots,23$, but we drop the $h$ to simplify the notation).
 
 $$
 y_t=\beta_0 +f_1(\mathrm{Temperature}_t) +f_2(\mathrm{TimeOfYear}_t) \\
-+\alpha \mathrm{DayOfWeek}_t+\beta_1 \mathrm{Holiday}_t+\beta_2 \mathrm{BridgeDay}_t+\varepsilon_t.
++\alpha_{\mathrm{DayOfWeek}_t}+\beta_1 \mathrm{Holiday}_t+\beta_2 \mathrm{BridgeDay}_t+\varepsilon_t.
 $$
 
 As previously mentioned, demand has a nonlinear relationship with
@@ -189,7 +189,7 @@ $$\hat\sigma^2_{\text{REML}}= \frac{\mathbf{z^T z}}{n-p} = \frac{\text{RSS}}{n-p
 #### REML for GAMs
 
 In our case we have the following model: $$
-y_t=\beta_0 +f_1(\mathrm{Temperature}_t) +f_2(\mathrm{TimeOfYear}_t) +\alpha \mathrm{DayOfWeek}_t+\beta_1 \mathrm{Holiday}_t+\beta_2 \mathrm{BridgeDay}_t+\varepsilon_t.
+y_t=\beta_0 +f_1(\mathrm{Temperature}_t) +f_2(\mathrm{TimeOfYear}_t) +\alpha_{\mathrm{DayOfWeek}_t}+\beta_1 \mathrm{Holiday}_t+\beta_2 \mathrm{BridgeDay}_t+\varepsilon_t.
 $$ and we assume that $\epsilon_t \sim \text{N}(0, \sigma^2).$ Recall
 that
 $f_1(\mathrm{Temperature}_t)= \sum^{k_1}_{j=1}b_{1,j} B_{1,j}(\mathrm{Temperature}_t)$
@@ -198,7 +198,7 @@ $f_2(\mathrm{TimeOfYear}_t)= \sum^{k_2}_{j=1}b_{2,j} B_{2,j}(\mathrm{TimeOfYear}
 where $B_{1,j}$ and $B_{2,j}$ are known basis functions with dimansion
 $k_1$ and $k_2$ respectively, and $b_{1,j}$ and $b_{2,j}$ are unknown
 coefficients. Therefore, we have $$
-y_t=\beta_0 +\sum^{k_1}_{j=1}b_{1,j} B_{1,j}(\mathrm{Temperature}_t) +\sum^{k_2}_{j=1}b_{2,j} B_{2,j}(\mathrm{TimeOfYear}_t) \\ +\alpha\mathrm{DayOfWeek}_t+ \beta_1 \mathrm{Holiday}_t+\beta_2 \mathrm{BridgeDay}_t+\varepsilon_t.
+y_t=\beta_0 +\sum^{k_1}_{j=1}b_{1,j} B_{1,j}(\mathrm{Temperature}_t) +\sum^{k_2}_{j=1}b_{2,j} B_{2,j}(\mathrm{TimeOfYear}_t) \\ +\alpha_{\mathrm{DayOfWeek}_t}+ \beta_1 \mathrm{Holiday}_t+\beta_2 \mathrm{BridgeDay}_t+\varepsilon_t.
 $$ We have that the model is linear in its coefficients so we can write
 it in matrix form as $$
 \boldsymbol y = X_0\boldsymbol\beta_0+ B_1\boldsymbol b_1+ B_2\boldsymbol b_2+ \boldsymbol\varepsilon.
@@ -310,7 +310,7 @@ density $\boldsymbol y\mid\boldsymbol\beta\sim N(X\boldsymbol\beta,V)$
 
 where
 $V=\sigma^2I_n+\sigma_{b_1}^2Z_1Z_1^\top+\sigma_{b_2}^2Z_2Z_2^\top.$ We
-construct a $n \times n$ matrix, $\mathbf{K}$ that eliminates the
+construct a $n \times (n-p)$ matrix, $\mathbf{K}$ that eliminates the
 effects of $\beta$ so such that $\mathbf{K^T X} = 0$ in which case we
 get \$ \mathbf{z} = \mathbf{K}\^\top\boldsymbol y \sim N(0,K \^ \top
 VK).\$ By maximising this likelihood with respect to
@@ -453,14 +453,14 @@ To understand the concept of concurvity of smooths we start by explainig
 what multicollinearity in a linear model i sand then extend this to
 GAMs.
 
-Asuume we have a multiple linear regression model
+Assume we have a multiple linear regression model
 $Y = \beta_0 +\beta_1 X_1 +\beta_2 X_2 +\epsilon$ where we want to
-estimate the parameters $\beta_1$ and $\beta_2$. Multicollinearity
-happens when the parameters can be expressed as a linear combination of
+estimate the predictors $\beta_1$ and $\beta_2$. Multicollinearity
+happens when the predictors can be expressed as a linear combination of
 other predictors.
 
 Assume that in our model $X_2 = 2X_1$. Then we have
-$Y= \beta_0 +\beta_1 X_1 +\beta_2 X_2 +\epsilon = \beta_0 +(\beta_1 +2 \beta_2) X_2 +\epsilon.$
+$Y= \beta_0 +\beta_1 X_1 +\beta_2 X_2 +\epsilon = \beta_0 +(\beta_1 +2 \beta_2) X_1 +\epsilon.$
 Suppose we estimate that $\beta_1 +2 \beta_2 = 10$ then there are
 infinitely many solutions resulting in an identifiability problem.
 
@@ -527,7 +527,7 @@ of year we wouldn't be able to tell if this change occurs because of the
 change in temperature of in the time of year.
 
 In reality, temperatures vary within the same season so the concurvity
-is likely to be wrong.
+is likely to not be completely right.
 
 Now we can use the `concurvity()` function to evaluate these results
 from our GAM.
@@ -585,9 +585,9 @@ The three matrices calculate this measure differently
     how much the basis functions of the `Temperature` smooth, $B_1$, can
     be represented by the basis functions of the `TimeOfYear` smooth.
     $$C_{\mathrm{estimate}}
-    =\frac{\|B_1\|^2_F}
-    {\|B_2\|^2_F} = \frac{\sum_i\sum_j B_{1ij}^2
-    }{\sum_i\sum_j B_{2ij}^2}$$
+    =\frac{\|P_2B_1\|^2_F}
+    {\|B_1\|^2_F} = \frac{\sum_i\sum_j (P_{2ij}B_{1ij})^2
+    }{\sum_i\sum_j B_{2ij}^2}$$ where $P_2$ is the orthogonal projection onto the space spanned by the `TimeOfYear` basis functions.
 
 Now we check our results:
 
@@ -623,9 +623,9 @@ estimates still exert a high overlap between smooths.
 - `estimate`\
 
 Here we get a larger difference between the two smooths: 0.659
-concurvity for the `TimeOfYear` smooth being represented by the
-`Temperature` smooth and 0.210 concurvity for the `Temperature` smooth
-being represented by the `TimeOfYear` smooth.
+concurvity for the `Temperature` smooth being represented by the
+`TimeOfYear` smooth and 0.210 concurvity for the `TimeOfYear` smooth
+being represented by the `Temperature` smooth.
 
 This suggests that the `Temperature` basis space is more explainable by
 the `TimeOfYear` basis space than viceversa.
@@ -798,8 +798,8 @@ interesting as it doesn't appear more wiggly than the others.
 - Parametric effects:\
   Notice that for our 3:00 GAM `DayOfTheWeek1` aka Monday has p-value
   0.3974 \> 0.05 and similarly `Holiday1` aka days of public holidays
-  has p-value 0.0969 \> 0.05 so we reject $\text{H}_0$ meaning that
-  these two parameters have no effect on our 3:00 GAM.
+  has p-value 0.0969 \> 0.05 so we fail to reject $\text{H}_0$ meaning
+  that these two parameters have no effect on our 3:00 GAM.
 
   On the other hand, the rest of the GAMs all show that the days of the
   weeks, holidays and bridge days have an efffect on our GAMs.
@@ -974,6 +974,8 @@ framework to write the for loop: Validation data \> Hour[x] \> GAM[x] \>
 Prediction[x] \> table of predictions.
 
 ```{r}
+validation_dat <- validation_dat %>%
+  filter(if_all(all_of(required_vars), ~ !is.na(.x))) #handles missing obs
 # Create an empty vector to store predictions
 pred_hourly <- rep(NA_real_, nrow(validation_dat))
 
@@ -1084,14 +1086,15 @@ ggplot(validation_dat, aes(x = Date)) +
 ```
 
 We can see that the single GAM has a similar pattern as the 24 GAMs.
-However, since we saw before that the $R^2_{adj}$ was higher for the 24
-different GAMs we keep choosing that as our better performance model.
 
 ### Checking performance
 
 We start by checking the RMSE and the MAE where
 $\mathrm{RMSE}=\sqrt{\frac{1}{n}\sum_{t=1}^n e_t^2}$ and
 $\mathrm{MAE}=\frac{1}{n}\sum_{t=1}^n|e_t|.$
+In general, RMSE gices greater weight to large errors while MAE measures th eaverage absolute error.This imeans that the RMSE is more sensitive to large errors compared to MAE
+
+First we check the overall results:
 
 ```{r}
 overall_results <- data.frame(
@@ -1110,6 +1113,83 @@ overall_results <- data.frame(
 
 overall_results
 ```
-
 Notice that the RMSE and MAE are both lower from the 24 GAMs compared to
-the single GAM.
+the single GAM. This tells that that the overall predictive performance of the 24 GAMs is better than the single GAM.
+Overall the RMSE of the single GAM increased by approximately $(8635 - 8211=) \ 424$ units and the MAE of the single GAM increased by approximately $(7833- 7495=) \ 338$. 
+
+The change in RMSE being larger than the change in MAE tells us that the 24 GAMs could be particularly good at reducing the larger errors.
+
+
+Now we check the RMSE an MAE reuslts for each individual hour from the two models and plot these results for the comparison.
+
+```{r}
+hourly_validation_results <- validation_dat %>%
+  group_by(Hour) %>%
+  summarise(
+    n = n(),
+    RMSE_Hourly = sqrt(mean(Error_Hourly^2)),
+    RMSE_Single = sqrt(mean(Error_Single^2)),
+    MAE_Hourly = mean(abs(Error_Hourly)),
+    MAE_Single = mean(abs(Error_Single)),
+    .groups = "drop"
+  )
+
+hourly_validation_results
+
+ggplot(hourly_validation_results, aes(x = Hour)) +
+  geom_line(aes(y = RMSE_Hourly, colour = "24 GAMs")) +
+  geom_line(aes(y = RMSE_Single, colour = "Single GAM")) +
+  scale_x_continuous(breaks = 0:23) +
+  labs(
+    title = "Comparison of RMSE across hours",
+    x = "Hour of day",
+    y = "RMSE (MW)",
+    colour = "Model"
+  ) +
+  theme_minimal()
+```
+
+From the plot we can see that overall the 24 GAMs show a lower RMSE than the single GAM. However, we can see that: 00:00, 01:00, 11:00, 12:00, 13:00, 22:00 and 23:00 are the hours of the day in which the single GAM has a lower RMSE than the 24 different GAMs. Furthermore, we can see that between 16:00 to 22:00 there is a large difference of these measures where the 24 GAMs perfom a lot better.
+
+From the table and graph we can check that the largest difference occurs at 20:00 where the single GAM has a RMSE of 10737 while the 24 GAMs has an RMSE of 8199 leaving us with the largest difference of $(10737-8199=) \ 2538$. This might be useful for when we look at the adaptive  GAM model as this might be a way of activating the chosen models depending on the error.
+
+Furthermore, we note that the highest erros are between 09:00 and 10:00.
+
+
+## Conclusions and limitations of the baseline GAM
+
+- Which forecasting approach performed better during lockdown, and by how much?
+
+Overall we can see from our analysis that fitting the hourly GAMs improved the predictive performance of our model when comparing it to a single fitted GAM. This is shown from our RMSE and MAE results.
+
+- Which hours were particularly difficult to forecast?
+
+For both GAMs we can see that the highest error happens between 09:00 and 10:00  and the RMSE starts increasing from around 06:00 and 07:00 to around the peak of 10:00. It then starts decreasing for both models up until about 15:00 where after this hour the single fitted GAM has RMSE increasing up to 20:00 and the 24 GAMs has RMSE still decreasing but at a lower gradient. After 20:00 the single fitted GAM starts decreasing until the end of the day.
+
+- Did the original GAM systematically overestimate demand?
+
+```{r}
+validation_dat %>%
+  summarise(
+    Mean_Error_Hourly = mean(Error_Hourly),
+    Mean_Error_Single = mean(Error_Single),
+    Percentage_Overprediction_Hourly = 100 * mean(Error_Hourly < 0),
+   Percentage_Overprediction_Single = 100 * mean(Error_Single < 0)
+  )
+```
+
+We can see that there is a negative mean erro for both modles showing that there has been an overprediction of the demand form both models. 
+
+
+
+- Why might a GAM trained on pre-lockdown data struggle during lockdown?
+
+
+
+- How does this motivate developing an adaptive GAM?
+
+
+
+One limitation to acknowledge is that you compared the alternative midday models addressing concurvity using training performance only. Your decision to retain both smooths is therefore provisional until you compare them on unseen data.
+
+Also, your lockdown validation results do not necessarily establish which approach performs better under normal conditions.
