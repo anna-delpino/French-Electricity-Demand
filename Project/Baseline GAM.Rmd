@@ -61,13 +61,11 @@ apply a cyclic smooth effect.
 On the other hand, the factors `DayOfWeek`, `Holiday` and `BridgeDay` do
 not require a smooth as these are categorical covariates.
 
-***Finally, we also don't apply smooth effects to the lag of 24 and 168
-of Demand since these variables [I DON'T KNOWWWW NEED TO PROBBLY
-RESEARCH SOME GAM THEORY].REVIEW: The lags of 24 and 168 hours are not
-included yet. When you add them, you could start with linear effects for
-simplicity, rather than assuming a smooth is unnecessary. Check the
-relationship and forecast performance. Also decide when the lagged
-observations are available at the time of forecasting.***
+***REVIEW: The lags of 24 and 168 hours are not included yet. When you
+add them, you could start with linear effects for simplicity, rather
+than assuming a smooth is unnecessary. Check the relationship and
+forecast performance. Also decide when the lagged observations are
+available at the time of forecasting.***
 
 ### Limitations
 
@@ -79,8 +77,9 @@ observations are available at the time of forecasting.***
 - Makes it harder to capture similarities between hours. ***This can be
   fixed by aggregating the models!!!!!!!!!!***
 
-- Can be computationally more expensive ***- I COULD CHECK THIS
-  DIFFERENCE BY FITTING THE TWO MODELS AND USING system.time()***
+- Can be computationally more expensive. I later check this difference
+  and noticed that the single GAM actually takes longer to run than the
+  24 different ones.
 
 ## Fitting a GAM for midday
 
@@ -589,7 +588,7 @@ The three matrices calculate this measure differently
     =\frac{\|B_1\|^2_F}
     {\|B_2\|^2_F} = \frac{\sum_i\sum_j B_{1ij}^2
     }{\sum_i\sum_j B_{2ij}^2}$$
-    
+
 Now we check our results:
 
 ```{r}
@@ -602,28 +601,50 @@ round(conc_12$estimate, 3)
 
 - `worst`\
 
-We obtained $C_{\text{worst}} = 0.867$ for both: the `Temperature` smooth representing the `TimeOfYear` smooth and `TimeOfYear` representing `Temperature`.
-This number being close to 1 represents high potential for concurvity between these smooths. However, this is the worst possible combination of smooths so it's best to compare these numbrs with the other matrices too. Also, these numbers are the same since the `worst` measure is symmetric.
+We obtained $C_{\text{worst}} = 0.867$ for both: the `Temperature`
+smooth representing the `TimeOfYear` smooth and `TimeOfYear`
+representing `Temperature`. This number being close to 1 represents high
+potential for concurvity between these smooths. However, this is the
+worst possible combination of smooths so it's best to compare these
+numbrs with the other matrices too. Also, these numbers are the same
+since the `worst` measure is symmetric.
 
 - `observed`\
 
-The 0.758 tells us that a large part of teh `TimeOfYear` smooth can be represented by the `Temperature` smooth. The  0.573  also tells us that a large part of the `Temperature` smooth can be represented by the `TimeOfYear` smooth.
+The 0.758 tells us that a large part of teh `TimeOfYear` smooth can be
+represented by the `Temperature` smooth. The 0.573 also tells us that a
+large part of the `Temperature` smooth can be represented by the
+`TimeOfYear` smooth.
 
-These results are smaller than the `worst` results meaning that the GAM doesn't estimate the worst possible regression coefficients but its estimates still exert a high overlap between smooths.
+These results are smaller than the `worst` results meaning that the GAM
+doesn't estimate the worst possible regression coefficients but its
+estimates still exert a high overlap between smooths.
 
 - `estimate`\
 
-Here we get a larger difference between the two smooths: 0.659 concurvity for the `TimeOfYear` smooth being represented by the `Temperature` smooth and 0.210 concurvity for the `Temperature` smooth being represented by the `TimeOfYear` smooth.
+Here we get a larger difference between the two smooths: 0.659
+concurvity for the `TimeOfYear` smooth being represented by the
+`Temperature` smooth and 0.210 concurvity for the `Temperature` smooth
+being represented by the `TimeOfYear` smooth.
 
-This suggests that the `Temperature` basis space is more explainable by the `TimeOfYear` basis space than viceversa.
+This suggests that the `Temperature` basis space is more explainable by
+the `TimeOfYear` basis space than viceversa.
 
-The difference in change in measure between `estimate` and `observed` isn't a contradiction. It tells us that the `TimeOfYear` basis has a large overlap with the `Temperature` basis while this latter doesn't with the `TimeOfYear` basis (maybe this is telling us that the `Temperature` basis has a larger dimension than the `TimeOfYear` basis).
+The difference in change in measure between `estimate` and `observed`
+isn't a contradiction. It tells us that the `TimeOfYear` basis has a
+large overlap with the `Temperature` basis while this latter doesn't
+with the `TimeOfYear` basis (maybe this is telling us that the
+`Temperature` basis has a larger dimension than the `TimeOfYear` basis).
 
 ### Is this an issue?
 
-As we explored, we saw that there is concurvity between the smooth effects but this does not need to be removed depeding on what I want to achieve with my model. I want to nverstigate whether concurvity reduces forecasting performance.
+As we explored, we saw that there is concurvity between the smooth
+effects but this does not need to be removed depeding on what I want to
+achieve with my model. I want to nverstigate whether concurvity reduces
+forecasting performance.
 
-We investigate this by fitting two new models without one of the smooths and checking the performance.
+We investigate this by fitting two new models without one of the smooths
+and checking the performance.
 
 ```{r}
 # only temperature smooth
@@ -652,19 +673,29 @@ plot(gam_12, pages = 1, shade = TRUE)
 plot(gam_12_temp, shade = TRUE)
 plot(gam_12_season, shade = TRUE)
 ```
-- Does removing the seasonal smooth change the shape of the temperature smooth significantly?
 
-We can see that removing the `TimeOfYear` smooth changes the shape of the `Temperature` smooth by lowering the maximum smooth effect and widenining the shape (not as clearly u-shaped). But overall quite similar 
+- Does removing the seasonal smooth change the shape of the temperature
+  smooth significantly?
+
+We can see that removing the `TimeOfYear` smooth changes the shape of
+the `Temperature` smooth by lowering the maximum smooth effect and
+widenining the shape (not as clearly u-shaped). But overall quite
+similar
 
 - Does removing temperature change the seasonal smooth significantly?
 
-Removing the `Temperature` smooth makes the `TimeOfYear` smooth less wiggly but overall the numbers are quite similar and start and end points are the same.
+Removing the `Temperature` smooth makes the `TimeOfYear` smooth less
+wiggly but overall the numbers are quite similar and start and end
+points are the same.
 
-- Are the estimated individual effects sensitive to the inclusion of another predictor?
+- Are the estimated individual effects sensitive to the inclusion of
+  another predictor?
 
-Hence, it doesn't seem like the individual smooth effects change that much when the other gets removed. 
+Hence, it doesn't seem like the individual smooth effects change that
+much when the other gets removed.
 
-Now we check the performance results of the GAMs by checking if their predictive performance changes.
+Now we check the performance results of the GAMs by checking if their
+predictive performance changes.
 
 ```{r}
 performance <- function(model) {
@@ -683,9 +714,16 @@ results <- rbind(
 
 round(results, 3)
 ```
-From this experiment we can see that the $R^2_{adj}$ is highest for our original GAM telling us that adding both smooth effects has the best model performance. Furthermore, we can see that both RMSE and MSE are lowest for our original GAM, again telling us that it has the best training performance. 
 
-Therefore, we conclude that although there is concurvity within our original model, we still choose this as it has the bets training performance.
+From this experiment we can see that the $R^2_{adj}$ is highest for our
+original GAM telling us that adding both smooth effects has the best
+model performance. Furthermore, we can see that both RMSE and MSE are
+lowest for our original GAM, again telling us that it has the best
+training performance.
+
+Therefore, we conclude that although there is concurvity within our
+original model, we still choose this as it has the bets training
+performance.
 
 ## Fitting 24 GAMs
 
@@ -735,27 +773,54 @@ plot(gam_models[["19"]], pages = 1)
 hourly_results <- t(sapply(gam_models, performance))
 round(hourly_results, 3)
 ```
+
 - `Temperature` smooth:\
-    Overall all three graphs show a U-shaped smooth with the 19:00 reaching the lowest minimum. Futher, the temperature ranges vary depending on the hour since for example, the 3:00 GAM has temperatures ranging from -5 to 25 degrees, while the 19:00 GAM has temperatures ranging from 0 to 30 degrees.
-    
-We can see that the 19:00 has the highest `edf` compared to the other ones which makes sense as it has a more noticeable curve compared to the rest.
-    
+  Overall all three graphs show a U-shaped smooth with the 19:00
+  reaching the lowest minimum. Futher, the temperature ranges vary
+  depending on the hour since for example, the 3:00 GAM has temperatures
+  ranging from -5 to 25 degrees, while the 19:00 GAM has temperatures
+  ranging from 0 to 30 degrees.
+
+We can see that the 19:00 has the highest `edf` compared to the other
+ones which makes sense as it has a more noticeable curve compared to the
+rest.
+
 - `TimeOfYear` smooth:\
-    The three graphs have a similar shape with start and end points matching but at different oints depending on the graph we're looking at. Furthermore, the 3:00 GAM has a less complex smooth compred to the 19:00 GAM which is more wiggly and the 12:00 GAM has a midpoint between the two.
-    
-The 12:00 GAM has highest `edf` compared to the other ones which is interesting as it doesn't appear more wiggly than the others.
+  The three graphs have a similar shape with start and end points
+  matching but at different oints depending on the graph we're looking
+  at. Furthermore, the 3:00 GAM has a less complex smooth compred to the
+  19:00 GAM which is more wiggly and the 12:00 GAM has a midpoint
+  between the two.
+
+The 12:00 GAM has highest `edf` compared to the other ones which is
+interesting as it doesn't appear more wiggly than the others.
 
 - Parametric effects:\
-   Notice that for our 3:00 GAM `DayOfTheWeek1` aka Monday has p-value 0.3974 \> 0.05 and similarly `Holiday1` aka days of public holidays has p-value 0.0969 \> 0.05 so we reject $\text{H}_0$ meaning that these two parameters have no effect on our 3:00 GAM.
-   
-   On the other hand, the rest of the GAMs all show that the days of the weeks, holidays and bridge days have an efffect on our GAMs.
+  Notice that for our 3:00 GAM `DayOfTheWeek1` aka Monday has p-value
+  0.3974 \> 0.05 and similarly `Holiday1` aka days of public holidays
+  has p-value 0.0969 \> 0.05 so we reject $\text{H}_0$ meaning that
+  these two parameters have no effect on our 3:00 GAM.
+
+  On the other hand, the rest of the GAMs all show that the days of the
+  weeks, holidays and bridge days have an efffect on our GAMs.
 
 - Overall performance results:\
-    `Adj_R2` shows that overall every GAM has a high $R_{adj}^2$ value so good training performance. The minimum $R_{adj}^2$ is achieved by the 2:00 GAM with a value of 0.941. While the maximum $R_{adj}^2$ is achieved by both 20:00 and 21:00 GAMs with a value of 0.969.\
-    `RMSE` and `MAE` show that the 00:00 GAM has the lowest of both of these results. Hence this GAM has the lowest error.
-    Furthermore, the 21:00 GAM has lower MSE nad RMSE compared to the 20:00 GAM meaning that the best performing GAM is the 21:00 one. 
-    
-Overall, the results show good performance from all of the 24 different GAMs. I will fit one GAM for all of the observations which I will use to compare perfromance results:
+  `Adj_R2` shows that overall every GAM has a high $R_{adj}^2$ value so
+  good training performance. The minimum $R_{adj}^2$ is achieved by the
+  2:00 GAM with a value of 0.941. While the maximum $R_{adj}^2$ is
+  achieved by both 20:00 and 21:00 GAMs with a value of 0.969.\
+  `RMSE` and `MAE` show that the 00:00 GAM has the lowest of both of
+  these results. Hence this GAM has the lowest error. Furthermore, the
+  21:00 GAM has lower MSE nad RMSE compared to the 20:00 GAM meaning
+  that the best performing GAM is the 21:00 one.
+
+Overall, the results show good performance from all of the 24 different
+GAMs.
+
+#### Fitting single GAM for comparison
+
+I will fit one GAM for all of the observations which I will use to
+compare perfromance results:
 
 ```{r}
 gam_all <- gam(
@@ -773,18 +838,86 @@ gam_all <- gam(
 
 summary(gam_all)
 ```
-From these results we can see that the overall training perfomance has decreased as its $R^2_{adj}$ decreased compared to the 24 different GAMs results.
 
+From these results we can see that the overall training perfomance has
+decreased as its $R^2_{adj}$ decreased compared to the 24 different GAMs
+results.
+
+I want to check if the run time is reduced as this was mentioned as a
+limitation of the 24 different GAMs.
+
+```{r}
+time_gam1 <- system.time({gam_models <- vector("list", 24)
+
+names(gam_models) <- sprintf("%02d", 0:23)
+
+for (h in 0:23) {
+
+  hourly_data <- train_dat %>%
+    filter(Hour == h)
+
+  gam_models[[sprintf("%02d", h)]] <- gam(
+    Demand ~
+      s(Temperature) +
+      s(TimeOfYear, bs = "cc") +
+      DayOfWeek +
+      Holiday +
+      BridgeDay,
+    data = hourly_data,
+    method = "REML",
+    knots = list(TimeOfYear = c(0, 1))
+  )
+}})
+
+time_gam2 <- system.time({gam_all <- gam(
+  Demand ~
+    as.factor(Hour) +
+    s(Temperature) +
+    s(TimeOfYear, bs = "cc") +
+    DayOfWeek +
+    Holiday +
+    BridgeDay,
+  data = train_dat,
+  method = "REML",
+  knots = list(TimeOfYear = c(0, 1))
+)})
+
+runtime_comparison <- data.frame(
+  Model = c("24 GAMs", "single GAM"),
+  Runtime = c(
+    time_gam1["elapsed"],
+    time_gam2["elapsed"]
+  )
+)
+
+runtime_comparison
+```
+
+Surprisingly we get that the single GAM has a shorter runtime than the
+24 fitting GAMs. This might be because the 24 different GAMs have less
+observations to run for each loop. Also I made sure that the sataset is
+the same so overall it's the same number of observations that are being
+ran. There might be some parallelisation going on when running the 24
+different GAMs (but a for loop doesn't do this so I still don't really
+uundestrand this result?)
 
 ## Producing forecasts
 
 ### Validation Data
 
-From `Data Cleaning.Rmd` I defined the different training, testing and validating sets. For our initial baseline GAM fitting I used the `pre_covid` data and separated it into hourly observations to create `train_dat` to train the individual 24 different GAMs.
+From `Data Cleaning.Rmd` I defined the different training, testing and
+validating sets. For our initial baseline GAM fitting I used the
+`pre_covid` data and separated it into hourly observations to create
+`train_dat` to train the individual 24 different GAMs.
 
-To validate this baseline GAMs I will use the `hard_lockdown` data. This data contains quite different values of `Demand` since this is when covid hit and people where stuck inside their chomes causing schools and large factories to shut down meaning that the overall electricity demand in france dropped.
+To validate this baseline GAMs I will use the `hard_lockdown` data. This
+data contains quite different values of `Demand` since this is when
+covid hit and people where stuck inside their chomes causing schools and
+large factories to shut down meaning that the overall electricity demand
+in france dropped.
 
-Now I will split this validation set into hourly data so that we can apply this into the 24 different GAMs.
+Now I will split this validation set into hourly data so that we can
+apply this into the 24 different GAMs.
 
 ```{r}
 # create validation data
@@ -811,7 +944,11 @@ colSums(is.na(validation_dat[, c(
   "TimeOfYear", "DayOfWeek", "Holiday", "BridgeDay"
 )]))# Check for missing values in the required variables
 ```
-Notice that at 2:00 there are 55 observations while at every other other there are 56 observations. This is to be expected becasue France switched to daylight saving time during this period. Hence this issue doesn't require any correction.
+
+Notice that at 2:00 there are 55 observations while at every other other
+there are 56 observations. This is to be expected becasue France
+switched to daylight saving time during this period. Hence this issue
+doesn't require any correction.
 
 ```{r}
 required_vars <- c(
@@ -825,11 +962,16 @@ missing_obs <- validation_dat %>%
 missing_obs
 
 ```
-Here we can see that the missing values all come from the same observation which is the 2:00 am one which is because of the clocks moving forward.
+
+Here we can see that the missing values all come from the same
+observation which is the 2:00 am one which is because of the clocks
+moving forward.
 
 ### Generating predictions
 
-Now we start generating our inital predictions. We use the following framework to write the for loop: Validation data > Hour[x] > GAM[x] > Prediction[x] > table of predictions.
+Now we start generating our inital predictions. We use the following
+framework to write the for loop: Validation data \> Hour[x] \> GAM[x] \>
+Prediction[x] \> table of predictions.
 
 ```{r}
 # Create an empty vector to store predictions
@@ -860,7 +1002,8 @@ validation_dat$Pred_Hourly <- pred_hourly
 head(validation_dat)
 ```
 
-The predictions are added as an extra column in the validation data. Now we check the errors committed by our baseline GAM:
+The predictions are added as an extra column in the validation data. Now
+we check the errors committed by our baseline GAM:
 
 ```{r}
 validation_dat <- validation_dat %>%
@@ -878,9 +1021,12 @@ head(
 )
 ```
 
-If we get a positive error then the model underestimates demand while if we get a negative error the model over estimates demand. 
+If we get a positive error then the model underestimates demand while if
+we get a negative error the model over estimates demand.
 
-It makes sense to see that the errors are large and negative since this data starts from when lockdown started which is the period in which the electricity demand suddenly dropped.
+It makes sense to see that the errors are large and negative since this
+data starts from when lockdown started which is the period in which the
+electricity demand suddenly dropped.
 
 ```{r}
 ggplot(validation_dat, aes(x = Date)) +
@@ -894,11 +1040,16 @@ ggplot(validation_dat, aes(x = Date)) +
   ) +
   theme_minimal()
 ```
-From this plot we can see that the model which fits a different GAM for every hour shows that it made higher predictions than what it actually was observed.
+
+From this plot we can see that the model which fits a different GAM for
+every hour shows that it made higher predictions than what it actually
+was observed.
 
 ### Single GAM comparison
 
-Now I want to check whether modelling with a single GAM for all hours improves the error or if our ida of fititng 24 different models still gives the better predictive performance.
+Now I want to check whether modelling with a single GAM for all hours
+improves the error or if our ida of fititng 24 different models still
+gives the better predictive performance.
 
 ```{r}
 validation_dat$Pred_Single <- predict(
@@ -932,13 +1083,16 @@ ggplot(validation_dat, aes(x = Date)) +
   theme_minimal()
 ```
 
-We can see that the single GAM has a similar pattern as the 24 GAMs. However, since we saw before that the $R^2_{adj}$ was higher for the 24 different GAMs we keep choosing that as our better performance model.
+We can see that the single GAM has a similar pattern as the 24 GAMs.
+However, since we saw before that the $R^2_{adj}$ was higher for the 24
+different GAMs we keep choosing that as our better performance model.
 
 ### Checking performance
 
-We start by checking the RMSE and the MAE where $\mathrm{RMSE}=\sqrt{\frac{1}{n}\sum_{t=1}^n e_t^2}$
-and
+We start by checking the RMSE and the MAE where
+$\mathrm{RMSE}=\sqrt{\frac{1}{n}\sum_{t=1}^n e_t^2}$ and
 $\mathrm{MAE}=\frac{1}{n}\sum_{t=1}^n|e_t|.$
+
 ```{r}
 overall_results <- data.frame(
   Model = c("24 GAMs", "Single GAM"),
@@ -957,10 +1111,5 @@ overall_results <- data.frame(
 overall_results
 ```
 
-Notice that the RMSE and MAE are both lower from the 24 GAMs compared to the single GAM. 
-
-
-
-
-
-
+Notice that the RMSE and MAE are both lower from the 24 GAMs compared to
+the single GAM.
